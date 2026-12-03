@@ -70,7 +70,7 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
     measured to make them, at 48 and 44.1 kHz; GPU only, not on the software renderer),
     `--coreaudio` (an interposer counts audio calls in a child), `--glstate`, `--robust`.
   - **No GL**: `--model`, `--names`, `--cues` (also under `--offline`).
-- The checks can fail: `./build/sgtest --negative` (30 wrong models), `tools/mutate.sh`
+- The checks can fail: `./build/sgtest --negative` (31 wrong models), `tools/mutate.sh`
   (46 one-character mutants, arm64, 320x180, perl alarm at 300 s; its own tree, never a shared
   one; `tools/mutate.sh TEXT` runs only those whose description contains TEXT).
 - No dead controls: `python3 tools/sweep.py --build build` (`--bare` drops the contexts).

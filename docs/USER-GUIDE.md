@@ -218,7 +218,7 @@ files and from the harness's own music, through the same path.
 | **Trigger On** | **Kick** (default), **Beat**, **Button** |
 | **Audio Input** | **Resolume FFT** (default), **System default**, an input by name |
 | **Shake Now** | one full shake, under every Trigger On |
-| **Audio** | which audio Resolume's spectrum is taken from (Resolume's own control) |
+| **Audio** | which audio Resolume's spectrum is taken from (Resolume's own control). Before v0.1.2 it sat in a second Shake section of its own, at the bottom |
 
 ## The Flakes group
 

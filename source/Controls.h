@@ -23,19 +23,23 @@ namespace snowglobe
 {
 enum ParamId : unsigned int
 {
+	// Each group's controls together, in the guide's order: Arena starts a new section
+	// whenever the group changes from one control to the next (v0.1.1 showed Shake and Globe
+	// twice each).
 	PT_SHAKE = 0,
 	PT_TRIGGER_ON,
 	PT_INPUT,///< the device menu
 	PT_SHAKE_NOW,
+	PT_AUDIO,///< Resolume's FFT buffer
 
-	PT_FILL,
 	PT_SNOW,
 	PT_SIZE,
 	PT_RANGE,
 	PT_COUNT_FLAKES,
+
+	PT_FILL,
 	PT_GLOBE,
 	PT_MIX,
-	PT_AUDIO,
 
 	PT_ABOUT_TEXT,
 	PT_COUNT = PT_ABOUT_TEXT + 1 + stoatworks::about::kButtonCount

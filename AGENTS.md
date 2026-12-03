@@ -8,6 +8,14 @@ departs from it).
 
 ## Status
 
+**v0.1.2, 2026-12-03: each group's controls together in Arena.** Arena starts a new section each
+time the group changes from one control to the next; v0.1.1 showed Shake and Globe twice each
+(rubens issue #1 reported the same in Rubens). The enum and the table now go Shake (Shake,
+Trigger On, Audio Input, Shake Now, Audio), Flakes, Globe (Fill, Globe, Mix); host indices still
+equal the ParamIds. Names and groups are unchanged and Arena keys saved values by name, so
+v0.1.1 compositions keep their settings. `--names` fails if a group's controls aren't adjacent,
+with a negative control for it (31 in all). Nothing else changed.
+
 **v0.1.1, 2026-11-19: Kick on Resolume's FFT fires** (v0.1.0, public from 2026-11-18, never
 fired it). `OXBOW=… TMPDIR=… tools/verify.sh` passes on this
 Mac (Apple Silicon) against a fresh universal Release build: 109 checks at 1280x720 and
@@ -331,7 +339,7 @@ renderer at 320x180, run by verify.sh):
 
 ## The negative controls and mutants
 
-`sgtest --negative`, 30 wrong models, each must fail its check; a check with none fails:
+`sgtest --negative`, 31 wrong models, each must fail its check; a check with none fails:
 
 | check | wrong model |
 | --- | --- |
@@ -364,6 +372,7 @@ renderer at 320x180, run by verify.sh):
 | `--model` | water's index, whatever the fill |
 | `--model` | the swirl mode held to k = π/R |
 | `--names` | a seventeen-character name added |
+| `--names` | the FFT buffer moved back after Mix: the Shake group split in two (v0.1.1's layout) |
 | `--cues` | every control ramped between keys |
 
 `tools/mutate.sh`, 46 one-character mutants of the shipped code (21 in the GLSL), each caught.

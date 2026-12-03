@@ -87,6 +87,7 @@ int runNegative( bool offlineOnly = false, const std::string& only = "" )
 	add( "model", "water's index, whatever the fill", 0, 0, 0, 4 );
 	add( "model", "the swirl mode held to k = pi / R", 0, 0, 0, 5 );
 	add( "names", "a seventeen-character name added", 0, 0, 0, 2 );
+	add( "names", "the FFT buffer moved back after Mix: the Shake group split in two", 0, 0, 0, 6 );
 	add( "cues", "every control ramped between keys", 0, 0, 0, 3 );
 
 	int unfalsifiable = 0, missing = 0;

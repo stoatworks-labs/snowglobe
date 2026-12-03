@@ -51,15 +51,16 @@ const ControlInfo kTable[] = {
 	option( PT_TRIGGER_ON, "Trigger On", "Shake", static_cast< float >( TriggerOn::Kick ), kTriggerNames, static_cast< int >( TriggerOn::Count ) ),
 	{ PT_INPUT, "Audio Input", "Shake", Kind::Devices, 0.0f, nullptr, 0 },
 	event( PT_SHAKE_NOW, "Shake Now", "Shake" ),
+	{ PT_AUDIO, "Audio", "Shake", Kind::Buffer, 0.0f, nullptr, 0 },
 
-	standard( PT_FILL, "Fill", "Globe", 0.0f ),
 	option( PT_SNOW, "Snow", "Flakes", static_cast< float >( Shape::Flakes ), kShapeNames, static_cast< int >( Shape::Count ) ),
 	standard( PT_SIZE, "Size", "Flakes", ParamFromSize( 1.0e-3, Shape::Flakes ) ),
 	standard( PT_RANGE, "Range", "Flakes", ParamFromRange( 0.5 ) ),
 	standard( PT_COUNT_FLAKES, "Count", "Flakes", ParamFromCount( 600 ) ),
+
+	standard( PT_FILL, "Fill", "Globe", 0.0f ),
 	standard( PT_GLOBE, "Globe", "Globe", ParamFromGlobe( 0.9 ) ),
 	standard( PT_MIX, "Mix", "Globe", 1.0f ),
-	{ PT_AUDIO, "Audio", "Shake", Kind::Buffer, 0.0f, nullptr, 0 },
 };
 static_assert( sizeof( kTable ) / sizeof( kTable[ 0 ] ) == PT_ABOUT_TEXT, "every control needs a row in the table" );
 } // namespace

@@ -43,14 +43,14 @@ colour card at the defaults, 3.5 s after one press of Shake Now (`--frames 240 -
 
 ## Download
 
-**[v0.1.1](https://github.com/stoatworks-labs/snowglobe/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.2](https://github.com/stoatworks-labs/snowglobe/releases/tag/v0.1.2)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`snowglobe-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.1/snowglobe-0.1.1-macos-universal.dmg) | 603 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`snowglobe-0.1.2-macos-universal.dmg`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.2/snowglobe-0.1.2-macos-universal.dmg) | 604 KB |
 | Universal (Apple Silicon + Intel) · .zip archive | [`snowglobe-macos-universal.zip`](https://github.com/stoatworks-labs/snowglobe/releases/latest/download/snowglobe-macos-universal.zip) | 537 KB |
 
 </details>
@@ -60,7 +60,7 @@ colour card at the defaults, 3.5 s after one press of Shake Now (`--frames 240 -
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`snowglobe-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.1/snowglobe-0.1.1-windows-x86_64-setup.exe) | 363 KB |
+| x64 · .exe installer | [`snowglobe-0.1.2-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.2/snowglobe-0.1.2-windows-x86_64-setup.exe) | 363 KB |
 | x64 · .zip archive | [`snowglobe-windows-x86_64.zip`](https://github.com/stoatworks-labs/snowglobe/releases/latest/download/snowglobe-windows-x86_64.zip) | 251 KB |
 
 </details>
@@ -136,8 +136,10 @@ the snow behind the card). Mix 0 hands the clip through bit for bit.
 
 ## Status
 
-**v0.1.1, 19 November 2026: Kick fires on Resolume's FFT** (in v0.1.0, released on 18
-November, it never did). **Run in Resolume only briefly, over a still, in Arena on Windows and
+**v0.1.2, 3 December 2026: each group in one section.** v0.1.2 sends the controls in the user
+guide's order; v0.1.1 split Shake and Globe in two in Arena's panel. Names and groups are
+unchanged, so v0.1.1's saved settings carry over. **v0.1.1, 19 November 2026: Kick fires on
+Resolume's FFT** (in v0.1.0, released on 18 November, it never did). **Run in Resolume only briefly, over a still, in Arena on Windows and
 on a Mac, and no live audio device has ever been opened.**
 No OpenFX port; a [browser demo](#browser-demo) and a [user guide](https://stoatworks-labs.com/software/snowglobe/guide/).
 

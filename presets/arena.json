@@ -1,0 +1,71 @@
+{
+  "SW Snowglobe": {
+    "kind": "effect",
+    "uid": "SG01",
+    "keep": [
+      "Audio Input",
+      "Audio",
+      "Trigger On",
+      "Mix",
+      "Globe",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Blizzard",
+        "params": {
+          "Snow": "Flakes",
+          "Shake": 0.6,
+          "Size": 0.4857,
+          "Range": 0.3333,
+          "Count": 0.9455,
+          "Fill": 0.0
+        }
+      },
+      {
+        "name": "Glitter",
+        "params": {
+          "Snow": "Beads",
+          "Shake": 0.5,
+          "Size": 0.4756,
+          "Range": 0.3333,
+          "Count": 1.0,
+          "Fill": 1.0
+        }
+      },
+      {
+        "name": "Big Flakes",
+        "params": {
+          "Snow": "Flakes",
+          "Shake": 0.4,
+          "Size": 1.0,
+          "Range": 0.7333,
+          "Count": 0.2683,
+          "Fill": 0.5
+        }
+      },
+      {
+        "name": "Syrup",
+        "params": {
+          "Snow": "Flakes",
+          "Shake": 0.3,
+          "Size": 0.6873,
+          "Range": 0.3333,
+          "Count": 0.6772,
+          "Fill": 1.0
+        }
+      },
+      {
+        "name": "Fine Dust",
+        "params": {
+          "Snow": "Beads",
+          "Shake": 0.3,
+          "Size": 0.0,
+          "Range": 1.0,
+          "Count": 1.0,
+          "Fill": 0.5
+        }
+      }
+    ]
+  }
+}

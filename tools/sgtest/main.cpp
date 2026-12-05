@@ -33,6 +33,8 @@
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
 #include <crt_externs.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
 #include <spawn.h>
@@ -68,6 +70,7 @@ using Doubles = std::vector< double >;
 using Bytes   = std::vector< unsigned char >;
 
 std::string g_argv0;
+int g_repeats = 1;///< --repeat N: every frame drawn N times at the same host time
 
 //---------------------------------------------------------------------------
 // Reporting.
@@ -381,6 +384,7 @@ struct Rig
 	int audioRate = kRate;                  ///< the rate `audio` is sampled and fed at
 	std::function< void( int ) > beforeFrame;
 	double fedUntil = 0.0;
+	int repeats     = 1;///< ProcessOpenGL calls per frame at the same host time (Resolume's preview, output, thumbnails)
 
 	ProcessOpenGLStruct process    = {};
 	FFGLTextureStruct inputStruct  = {};
@@ -489,14 +493,17 @@ struct Rig
 				plugin.SetBeatInfo( static_cast< float >( beatBpm ), static_cast< float >( std::fmod( t * beatBpm / 240.0, 1.0 ) ) );
 			plugin.SetTime( msClock ? t * 1000.0 + timeOffsetMs : t );
 			++frame;
-			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-			glViewport( 0, 0, width, height );
-			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-			glClear( GL_COLOR_BUFFER_BIT );
-			if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+			for( int r = 0; r < std::max( repeats, 1 ); ++r )
 			{
-				std::fprintf( stderr, "ProcessOpenGL failed\n" );
-				return false;
+				glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+				glViewport( 0, 0, width, height );
+				glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+				glClear( GL_COLOR_BUFFER_BIT );
+				if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+				{
+					std::fprintf( stderr, "ProcessOpenGL failed\n" );
+					return false;
+				}
 			}
 		}
 		return true;
@@ -805,7 +812,8 @@ int runPipe( int width, int height, double fps, const std::string& scriptPath, i
              AudioSource source, double beatBpm )
 {
 	Rig rig;
-	rig.fps = fps;
+	rig.fps     = fps;
+	rig.repeats = g_repeats;
 	if( !rig.Init( width, height ) )
 		return 1;
 	attachAudio( rig, source, beatBpm );
@@ -953,6 +961,7 @@ int main( int argc, char** argv )
 			             "  --silent          feed no music (default: the harness's kicks and hats through earshot's feed())\n"
 			             "  --wav F.wav       (with --pipe/--film) feed this file instead, through earshot's feed() at its own rate\n"
 			             "  --beat BPM        the host's beat: SetBeatInfo every frame (Trigger On = Beat to use it)\n"
+			             "  --repeat N        draw every frame N times at the same host time, as Resolume does (preview, output, thumbnails)\n"
 			             "  --list            every parameter and its default\n"
 			             "  --pipe            raw RGBA frames in on stdin, out on stdout\n"
 			             "  --film N          N frames, raw RGBA on stdout\n"
@@ -966,6 +975,11 @@ int main( int argc, char** argv )
 				std::printf( " --%s", check.flag );
 			std::printf( "\n" );
 			return 0;
+		}
+		else if( argument == "--diag-child" && hasNext )
+		{
+			mode      = "diag-child";
+			childMode = argv[ ++i ];
 		}
 		else if( argument == "--coreaudio-child" && hasNext )
 		{
@@ -984,6 +998,8 @@ int main( int argc, char** argv )
 			frames = std::atoi( argv[ ++i ] );
 		else if( argument == "--fps" && hasNext )
 			fps = std::strtod( argv[ ++i ], nullptr );
+		else if( argument == "--repeat" && hasNext )
+			g_repeats = std::max( 1, std::atoi( argv[ ++i ] ) );
 		else if( argument == "--beat" && hasNext )
 			beatBpm = std::strtod( argv[ ++i ], nullptr );
 		else if( argument == "--silent" )
@@ -1082,6 +1098,8 @@ int main( int argc, char** argv )
 		;
 	else if( mode == "coreaudio-child" )
 		result = runCoreaudioChild( childMode );
+	else if( mode == "diag-child" )
+		result = runDiagChild( childMode );
 	else if( mode == "pipe" )
 		result = runPipe( width, height, fps, scriptPath, 0, true, settings, source, beatBpm );
 	else if( mode == "film" )
@@ -1102,7 +1120,8 @@ int main( int argc, char** argv )
 	else
 	{
 		Rig rig;
-		rig.fps = fps;
+		rig.fps     = fps;
+		rig.repeats = g_repeats;
 		Floats clip;
 		if( !clipPath.empty() )
 		{

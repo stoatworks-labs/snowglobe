@@ -1,0 +1,82 @@
+{
+  "SW Snowglobe": {
+    "uid": "SG01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Shake",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Trigger On",
+        "type": "kept"
+      },
+      {
+        "name": "Audio Input",
+        "type": "kept"
+      },
+      {
+        "name": "Audio",
+        "type": "kept"
+      },
+      {
+        "name": "Snow",
+        "type": "choice",
+        "options": [
+          "Flakes",
+          "Beads"
+        ],
+        "default": "Flakes",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8436402678489685
+      },
+      {
+        "name": "Range",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3333333432674408
+      },
+      {
+        "name": "Count",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6069119572639465
+      },
+      {
+        "name": "Fill",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Globe",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

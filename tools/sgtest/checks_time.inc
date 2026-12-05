@@ -205,10 +205,28 @@ Floats alphaCard( int w, int h, bool whiteUnderClear )
 	return card;
 }
 
+/// White, premultiplied (each colour equal to its alpha), in bands of alpha
+/// 0, 0.5 and 1 with hard edges between them: Arena's premultiplied input.
+Floats whitePremultipliedCard( int w, int h )
+{
+	Floats card( static_cast< size_t >( w ) * h * 4 );
+	for( int y = 0; y < h; ++y )
+		for( int x = 0; x < w; ++x )
+		{
+			const int band    = ( x * 7 / w + y * 5 / h ) % 3;
+			const float alpha = band == 0 ? 0.0f : band == 1 ? 0.5f : 1.0f;
+			float* p          = &card[ ( static_cast< size_t >( y ) * w + x ) * 4 ];
+			p[ 0 ] = p[ 1 ] = p[ 2 ] = p[ 3 ] = alpha;
+		}
+	return card;
+}
+
 int runAlpha( const Perturb& perturb )
 {
 	std::printf( "\n=== alpha: Mix 0 is the clip bit for bit; white or black under the clip's transparent texels changes nothing at Mix 1 or 0.5; an "
-	             "opaque card gives alpha 1 inside the globe and 0 outside it at Mix 1\n" );
+	             "opaque card gives alpha 1 inside the globe and 0 outside it at Mix 1; premultiplied in and out (Arena's rule for an effect): a "
+	             "white premultiplied card in bands of alpha 0, 0.5 and 1, shaken white snow over it, every output pixel white premultiplied "
+	             "(colour = alpha) at Mix 1 and 0.5\n" );
 	for( const Raster& raster : kRasters )
 	{
 		bool passThrough = false;
@@ -275,6 +293,41 @@ int runAlpha( const Perturb& perturb )
 		            "pixels inside not opaque, %d of %d outside not clear; the silhouette's radius off the alpha %.3f px (spec 0.45 H = %.3f; "
 		            "tolerance 1 px)",
 		            raster.w, raster.h, passThrough ? "yes" : "NO", leaks, insideNotOpaque, inside, outsideNotClear, outside, measured, globePx ) );
+
+		//Premultiplied in and out. White card, white snow: whatever the glass
+		//resamples and the snow covers, a premultiplied pixel stays colour =
+		//alpha. Taking the input as straight and writing straight out gives
+		//colour 1 over alpha w on every soft edge against transparency (the
+		//card's band edges, the flakes over the clear bands): brightened
+		//edges in Arena. Multiplying by alpha again without dividing it out
+		//gives colour a^2: darkened ones.
+		const Floats white = whitePremultipliedCard( raster.w, raster.h );
+		int notPremultiplied = 0, partial = 0;
+		double worst = 0.0;
+		for( float mix : { 1.0f, 0.5f } )
+		{
+			Rig r;
+			if( !startRig( r, raster.w, raster.h, perturb, &white ) )
+				return 1;
+			r.Set( PT_MIX, mix );
+			if( !r.Press( PT_SHAKE_NOW ) || !r.Render( 30 ) )
+				return 1;
+			const Floats out = r.Output();
+			for( size_t i = 0; i < out.size(); i += 4 )
+			{
+				const float a = out[ i + 3 ];
+				partial += a > 0.0f && a < 1.0f;
+				double off = 0.0;
+				for( int c = 0; c < 3; ++c )
+					off = std::max( off, std::fabs( static_cast< double >( out[ i + c ] ) - a ) );
+				worst = std::max( worst, off );
+				notPremultiplied += off > 1e-5;
+			}
+		}
+		Check( notPremultiplied == 0 && partial > 0,
+		       fmt( "%dx%d: white premultiplied card and snow, Mix 1 and 0.5: %d pixels with colour != alpha (worst %.4f; tolerance 1e-5), %d "
+		            "partly transparent pixels seen",
+		            raster.w, raster.h, notPremultiplied, worst, partial ) );
 	}
 	return Verdict();
 }

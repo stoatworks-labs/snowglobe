@@ -25,6 +25,7 @@ const std::vector< CheckEntry >& checks()
 		{ "clock", runClock, false },       { "resize", runResize, false },     { "alpha", runAlpha, false },   { "triggers", runTriggers, false },
 		{ "coreaudio", runCoreaudio, false }, { "glstate", runGlstate, false }, { "robust", runRobust, false }, { "model", runModel, true },
 		{ "names", runNames, true },        { "cues", runCues, true },          { "hostfft", runHostFft, false },
+		{ "repeat", runRepeat, false },     { "diag", runDiag, false },
 	};
 	return list;
 }
@@ -72,7 +73,8 @@ int runNegative( bool offlineOnly = false, const std::string& only = "" )
 	add( "rate", "beats and placed shakes at the frame, not inside it", 0, kCpuEventsAtFrame, 0, 0 );
 	add( "clock", "the host's clock read through a float", 0, kCpuFloatClock, 0, 0 );
 	add( "resize", "a resize starts the globe again", 0, kCpuResizeRestarts, 0, 0 );
-	add( "alpha", "the clip sampled straight, not premultiplied", kHookNoPremultiply, 0, 0, 0 );
+	add( "alpha", "the clip's colour not clipped to its alpha: what is under alpha 0 leaks", kHookNoPremultiply, 0, 0, 0 );
+	add( "alpha", "the clip taken as straight alpha and the output written straight (0.1.2's rule)", kHookStraight, 0, 0, 0 );
 	add( "triggers", "beats and kicks placed at the frame, not inside it", 0, kCpuEventsAtFrame, 0, 0 );
 	add( "triggers", "a kick from any band, not the lowest", 0, kCpuAnyBand, 0, 0 );
 	add( "triggers", "a band-0 onset a kick whatever the other bands carry", 0, kCpuNoDominance, 0, 0 );
@@ -82,6 +84,8 @@ int runNegative( bool offlineOnly = false, const std::string& only = "" )
 	add( "hostfft", "a kick from any band, not the lowest", 0, kCpuAnyBand, 0, 0 );
 	add( "coreaudio", "the device menu listed and Audio Input applied whatever Trigger On says", 0, kCpuIgnoreGate, 0, 0 );
 	add( "glstate", "the composite leaves its program and textures bound", 0, kCpuLeakState, 0, 0 );
+	add( "repeat", "a repeat draw votes on the clock unit against the wall time since the last call", 0, kCpuRepeatAdvances, 0, 0 );
+	add( "diag", "the constructor opens the log (diag::init() there, the fleet's old habit)", 0, 0, 0, 7 );
 	add( "robust", "presses between two frames collapse to one", 0, kCpuDropPresses, 0, 0 );
 	add( "model", "the fill's viscosity at 25 C, not 20 C", 0, 0, 0, 1 );
 	add( "model", "water's index, whatever the fill", 0, 0, 0, 4 );

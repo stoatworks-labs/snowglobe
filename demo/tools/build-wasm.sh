@@ -24,7 +24,8 @@
 #             (Globe.cpp), the fill's tables (Fill.cpp), each flake projected
 #             through the glass (Optics.cpp), the instance buffer it uploads
 #             every frame, every uniform it sets and the GL state it saves and
-#             puts back. Everything but the registration (EffectPlugin.cpp),
+#             puts back. Everything but the registration (EffectPlugin.cpp)
+#             and the Arena preset installer (ArenaPresets.cpp, Resolume only),
 #             whose job the page does.
 #   external/earshot   the snapshot at 02306da, unpatched, built as its CMake
 #             builds it with EARSHOT_CAPTURE=OFF: src/NoCapture.cpp in place of
@@ -84,7 +85,7 @@ SDK_SOURCES="ffgl/FFGLPluginManager ffgl/FFGLPluginSDK ffgl/FFGLLog ffglex/FFGLS
 # under source/ must be added to PLUGIN_SOURCES (or this line), not left out.
 for file in source/*.cpp; do
 	name="$( basename "$file" .cpp )"
-	[[ "$name" == EffectPlugin || " $PLUGIN_SOURCES " == *" $name "* ]] \
+	[[ "$name" == EffectPlugin || "$name" == ArenaPresets || " $PLUGIN_SOURCES " == *" $name "* ]] \
 		|| { echo "source/$name.cpp is not in PLUGIN_SOURCES -- add it, or say why it is left out" >&2; exit 1; }
 done
 # And every earshot source but the two miniaudio files, so a new one in a new

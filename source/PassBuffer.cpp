@@ -1,5 +1,8 @@
 #include "PassBuffer.h"
 
+//FFGLSDK.h omits this one (SDK b1afaf9).
+#include <ffglex/FFGLScopedFBOBinding.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -28,6 +31,16 @@ bool PassBuffer::Ensure( GLsizei requestedWidth, GLsizei requestedHeight, GLint 
 
 	if( !Initialise( requestedWidth, requestedHeight, format ) )
 		return false;
+
+	//Nothing here tests depth, and the SDK gives every FBO a 24-bit depth
+	//renderbuffer: 33 MB at 4K beside the colour. Detached and freed.
+	if( depthBufferID != 0 )
+	{
+		ScopedFBOBinding bind( fboID, ScopedFBOBinding::RB_REVERT );
+		glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0 );
+		glDeleteRenderbuffers( 1, &depthBufferID );
+		depthBufferID = 0;
+	}
 
 	sampling = requestedSampling;
 	wrap     = requestedWrap;

@@ -22,6 +22,7 @@ export const COMMON = `
 const int kHookNoPremultiply = 1;
 const int kHookNoRefract     = 2;
 const int kHookHardEdge      = 4;
+const int kHookStraight      = 8;
 
 uniform int Hooks;
 uniform ivec4 Viewport;//the target: x, y, width, height
@@ -51,15 +52,19 @@ uniform float XiSil;       //tan of the silhouette's half-angle, 1 / sqrt(D^2 - 
 uniform float ViewDistance;//D / R
 uniform float ClipAspect;  //the clip's width / height
 
-//One texel, clamped to the clip, premultiplied.
+//One texel, clamped to the clip. Arena hands an effect premultiplied colour,
+//so it is used as it comes; a colour above its alpha (nothing a valid
+//premultiplied texel holds) is clipped to it, so nothing under alpha 0 shows.
 vec4 texel( ivec2 p )
 {
 	vec4 c = clamp( texelFetch( InputTexture, clamp( p, ivec2( 0 ), InputSize - 1 ), 0 ), 0.0, 1.0 );
-	return hook( kHookNoPremultiply ) ? c : vec4( c.rgb * c.a, c.a );
+	if( hook( kHookStraight ) )
+		return vec4( c.rgb * c.a, c.a );
+	return hook( kHookNoPremultiply ) ? c : vec4( min( c.rgb, vec3( c.a ) ), c.a );
 }
 
-//The clip at uv (0..1, y up), filtered by hand: premultiplied before the
-//weights, so a transparent texel's colour never bleeds.
+//The clip at uv (0..1, y up), filtered by hand on premultiplied texels, so a
+//transparent texel's colour never bleeds.
 vec4 clipAt( vec2 tc )
 {
 	if( tc.x < 0.0 || tc.y < 0.0 || tc.x > 1.0 || tc.y > 1.0 )
@@ -173,14 +178,27 @@ void main()
 	//to the coverage's integral, wherever the flake sits on the lattice; a
 	//subsample past the silhouette sees no flake (the ellipse is the
 	//projection's first order, and at the rim it overhangs).
-	float cover = 0.0;
-	for( int j = 0; j < 4; ++j )
-		for( int i = 0; i < 4; ++i )
-		{
-			vec2 o = vec2( float( i ) - 1.5, float( j ) - 1.5 ) * 0.25;
-			if( dot( P + o, P + o ) <= GlobePx * GlobePx )
-				cover += coverAt( rel + o, a1, a2, l1, l2 );
-		}
+	//A pixel the whole ramp clears needs no subsamples: r moves at most
+	//|o| / w per subsample offset o (|o| <= 0.53 px, w the shorter semi-axis)
+	//and the ramp is 0.5 / |grad r| <= 0.5 w wide in r, so past 1.1 / w of
+	//the edge every subsample gives exactly 1 (inside, and inside the glass)
+	//or exactly 0, the same sum the loop makes, in a sixteenth of the time.
+	//Only large flakes have such pixels; it bounds the cap's fill cost.
+	float rc     = length( vec2( dot( rel, a1 ) / l1, dot( rel, a2 ) / l2 ) );
+	float margin = 1.1 / sqrt( min( l1, l2 ) );
+	float cover  = 0.0;
+	if( rc >= 1.0 + margin )
+		cover = 0.0;
+	else if( rc <= 1.0 - margin && length( P ) + 0.6 <= GlobePx )
+		cover = 16.0;
+	else
+		for( int j = 0; j < 4; ++j )
+			for( int i = 0; i < 4; ++i )
+			{
+				vec2 o = vec2( float( i ) - 1.5, float( j ) - 1.5 ) * 0.25;
+				if( dot( P + o, P + o ) <= GlobePx * GlobePx )
+					cover += coverAt( rel + o, a1, a2, l1, l2 );
+			}
 	fragColour = vec4( cover * ( axisB.z / 16.0 ) );
 }
 `;
@@ -204,10 +222,16 @@ void main()
 	}
 	vec4 g     = texelFetch( Globe, here, 0 );
 	vec4 s     = clamp( raw, 0.0, 1.0 );
-	vec4 srcP  = hook( kHookNoPremultiply ) ? s : vec4( s.rgb * s.a, s.a );
+	vec4 srcP  = hook( kHookStraight ) ? vec4( s.rgb * s.a, s.a ) : hook( kHookNoPremultiply ) ? s : vec4( min( s.rgb, vec3( s.a ) ), s.a );
 	vec4 o     = mix( srcP, clamp( g, 0.0, 1.0 ), clamp( MixAmount, 0.0, 1.0 ) );
-	//Clamped: the blend's rounding can leave a colour an ulp above its alpha.
-	fragColour = o.a > 0.0 ? clamp( vec4( o.rgb / o.a, o.a ), 0.0, 1.0 ) : vec4( 0.0 );
+	if( hook( kHookStraight ) )
+	{
+		fragColour = o.a > 0.0 ? clamp( vec4( o.rgb / o.a, o.a ), 0.0, 1.0 ) : vec4( 0.0 );
+		return;
+	}
+	//Premultiplied, as Arena reads an effect's output. Clamped: the blend's
+	//rounding can leave a colour an ulp above its alpha.
+	fragColour = vec4( min( o.rgb, vec3( o.a ) ), o.a );
 }
 `;
 

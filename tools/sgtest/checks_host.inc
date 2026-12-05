@@ -144,54 +144,92 @@ int runCoreaudio( const Perturb& perturb )
 //===========================================================================
 // --glstate: the GL state the host hands over is the state it gets back.
 //===========================================================================
-int runGlstate( const Perturb& perturb )
+
+/// A host's own GL state, nothing at its default: what the plugin must leave
+/// as it found it, from ProcessOpenGL, InitGL and DeInitGL alike.
+struct HostGL
 {
-	std::printf( "\n=== glstate: the GL state the host hands over is the state it gets back, through shakes, Mix 0 and 1, the beads and a resize\n" );
-	Rig rig;
-	if( !startRig( rig, 320, 180, perturb ) )
-		return 1;
-	GLuint hostArray = 0, hostBuffer = 0;
-	glGenVertexArrays( 1, &hostArray );
-	glGenBuffers( 1, &hostBuffer );
-	int problems = 0, drawnFrames = 0;
-	std::string what;
-	for( int frame = 0; frame < 80; ++frame )
+	GLuint array = 0, buffer = 0, program = 0, readFbo = 0, readTexture = 0, renderbuffer = 0;
+	GLuint textures[ 3 ] = {};
+
+	bool Make()
 	{
-		if( frame == 60 && !rig.Resize( 240, 160 ) )
-			return 1;
-		rig.plugin.SetTime( frame / 60.0 );
-		rig.Set( PT_SHAKE_NOW, frame % 20 == 1 ? 1.0f : 0.0f );
-		rig.Set( PT_SNOW, static_cast< float >( frame >= 40 ? Shape::Beads : Shape::Flakes ) );
-		rig.Set( PT_MIX, frame % 7 == 3 ? 0.0f : 1.0f );
-		const int w = rig.width, h = rig.height;
-		glBindFramebuffer( GL_FRAMEBUFFER, rig.outputFBO );
+		glGenVertexArrays( 1, &array );
+		glGenBuffers( 1, &buffer );
+		const char* vs = "#version 410 core\nvoid main() { gl_Position = vec4( 0.0 ); }\n";
+		const char* fs = "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n";
+		const GLuint v = glCreateShader( GL_VERTEX_SHADER ), f = glCreateShader( GL_FRAGMENT_SHADER );
+		glShaderSource( v, 1, &vs, nullptr );
+		glShaderSource( f, 1, &fs, nullptr );
+		glCompileShader( v );
+		glCompileShader( f );
+		program = glCreateProgram();
+		glAttachShader( program, v );
+		glAttachShader( program, f );
+		glLinkProgram( program );
+		glDeleteShader( v );
+		glDeleteShader( f );
+		GLint linked = 0;
+		glGetProgramiv( program, GL_LINK_STATUS, &linked );
+		for( GLuint& texture : textures )
+			texture = makeTexture( 4, 4, nullptr );
+		readTexture = makeTexture( 4, 4, nullptr );
+		glGenFramebuffers( 1, &readFbo );
+		glBindFramebuffer( GL_FRAMEBUFFER, readFbo );
+		glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, readTexture, 0 );
+		glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		glGenRenderbuffers( 1, &renderbuffer );
+		return linked != 0;
+	}
+	void Free()
+	{
+		glBindVertexArray( 0 );
+		glBindBuffer( GL_ARRAY_BUFFER, 0 );
+		glUseProgram( 0 );
+		glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		for( int u = 0; u < 3; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+		}
+		glActiveTexture( GL_TEXTURE0 );
+		glDeleteVertexArrays( 1, &array );
+		glDeleteBuffers( 1, &buffer );
+		glDeleteProgram( program );
+		glDeleteTextures( 3, textures );
+		glDeleteTextures( 1, &readTexture );
+		glDeleteFramebuffers( 1, &readFbo );
+		glDeleteRenderbuffers( 1, &renderbuffer );
+	}
+	/// Dirty everything; `drawFbo` is where the plugin is to draw.
+	void Dirty( GLuint drawFbo, int w, int h ) const
+	{
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, drawFbo );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, readFbo );
 		glViewport( 0, 0, w, h );
-		glBindVertexArray( hostArray );
-		glBindBuffer( GL_ARRAY_BUFFER, hostBuffer );
+		glBindVertexArray( array );
+		glBindBuffer( GL_ARRAY_BUFFER, buffer );
 		glEnable( GL_BLEND );
 		glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO );
+		glBlendEquationSeparate( GL_FUNC_REVERSE_SUBTRACT, GL_MAX );
 		glClearColor( 0.2f, 0.3f, 0.4f, 0.5f );
 		glEnable( GL_SCISSOR_TEST );
 		glScissor( 0, 0, w, h );
-		glActiveTexture( GL_TEXTURE0 );
-		glUseProgram( 0 );
-		if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
-			return 1;
-		drawnFrames += rig.plugin.LastFrame().drawn > 0;
-		GLint viewport[ 4 ] = {}, array = 0, buffer = 0, program = 0, unit = 0, fbo = 0, src = 0, dst = 0, unpack = 0;
-		GLfloat clear[ 4 ]  = {};
-		GLboolean mask[ 4 ] = {};
-		glGetIntegerv( GL_VIEWPORT, viewport );
-		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &array );
-		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &buffer );
-		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
-		glGetIntegerv( GL_ACTIVE_TEXTURE, &unit );
-		glGetIntegerv( GL_FRAMEBUFFER_BINDING, &fbo );
-		glGetIntegerv( GL_BLEND_SRC_RGB, &src );
-		glGetIntegerv( GL_BLEND_DST_RGB, &dst );
-		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
-		glGetFloatv( GL_COLOR_CLEAR_VALUE, clear );
-		glGetBooleanv( GL_COLOR_WRITEMASK, mask );
+		for( int u = 0; u < 3; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, textures[ u ] );
+		}
+		glActiveTexture( GL_TEXTURE2 );
+		glUseProgram( program );
+		glBindRenderbuffer( GL_RENDERBUFFER, renderbuffer );
+		glPixelStorei( GL_PACK_ALIGNMENT, 2 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 8 );
+	}
+	/// What differs from Dirty()'s state, appended to `what` by name.
+	int Compare( GLuint drawFbo, int w, int h, std::string& what ) const
+	{
+		int problems = 0;
 		auto expect = [ & ]( bool ok, const char* name ) {
 			if( !ok )
 			{
@@ -200,37 +238,389 @@ int runGlstate( const Perturb& perturb )
 					what += std::string( " " ) + name;
 			}
 		};
+		GLint viewport[ 4 ] = {}, vao = 0, vbo = 0, prog = 0, unit = 0, draw = 0, read = 0, rb = 0, src = 0, dst = 0, eqRGB = 0, eqA = 0, pack = 0,
+		      unpack = 0;
+		GLfloat clear[ 4 ]  = {};
+		GLboolean mask[ 4 ] = {};
+		glGetIntegerv( GL_VIEWPORT, viewport );
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vao );
+		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &vbo );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &prog );
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &unit );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &draw );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &read );
+		glGetIntegerv( GL_RENDERBUFFER_BINDING, &rb );
+		glGetIntegerv( GL_BLEND_SRC_RGB, &src );
+		glGetIntegerv( GL_BLEND_DST_RGB, &dst );
+		glGetIntegerv( GL_BLEND_EQUATION_RGB, &eqRGB );
+		glGetIntegerv( GL_BLEND_EQUATION_ALPHA, &eqA );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &pack );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
+		glGetFloatv( GL_COLOR_CLEAR_VALUE, clear );
+		glGetBooleanv( GL_COLOR_WRITEMASK, mask );
 		expect( viewport[ 0 ] == 0 && viewport[ 1 ] == 0 && viewport[ 2 ] == w && viewport[ 3 ] == h, "viewport" );
-		expect( array == static_cast< GLint >( hostArray ), "vertex-array" );
-		expect( buffer == static_cast< GLint >( hostBuffer ), "array-buffer" );
-		expect( program == 0, "program" );
-		expect( unit == GL_TEXTURE0, "active-unit" );
-		expect( fbo == static_cast< GLint >( rig.outputFBO ), "framebuffer" );
+		expect( vao == static_cast< GLint >( array ), "vertex-array" );
+		expect( vbo == static_cast< GLint >( buffer ), "array-buffer" );
+		expect( prog == static_cast< GLint >( program ), "program" );
+		expect( unit == GL_TEXTURE2, "active-unit" );
+		expect( draw == static_cast< GLint >( drawFbo ), "draw-framebuffer" );
+		expect( read == static_cast< GLint >( readFbo ), "read-framebuffer" );
+		expect( rb == static_cast< GLint >( renderbuffer ), "renderbuffer" );
 		expect( glIsEnabled( GL_BLEND ) && src == GL_SRC_ALPHA && dst == GL_ONE_MINUS_SRC_ALPHA, "blend" );
+		expect( eqRGB == GL_FUNC_REVERSE_SUBTRACT && eqA == GL_MAX, "blend-equation" );
 		expect( glIsEnabled( GL_SCISSOR_TEST ), "scissor" );
 		expect( clear[ 0 ] == 0.2f && clear[ 1 ] == 0.3f && clear[ 2 ] == 0.4f && clear[ 3 ] == 0.5f, "clear-colour" );
 		expect( mask[ 0 ] && mask[ 1 ] && mask[ 2 ] && mask[ 3 ], "colour-mask" );
-		expect( unpack == 4, "unpack-alignment" );
+		expect( pack == 2, "pack-alignment" );
+		expect( unpack == 8, "unpack-alignment" );
 		for( int u = 0; u < 8; ++u )
 		{
 			GLint bound = 0;
 			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
 			glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
-			expect( bound == 0, "texture-unit" );
+			expect( bound == ( u < 3 ? static_cast< GLint >( textures[ u ] ) : 0 ), "texture-unit" );
 		}
-		glActiveTexture( GL_TEXTURE0 );
+		glActiveTexture( static_cast< GLenum >( unit ) );
+		return problems;
+	}
+	/// Back to defaults, for a clean frame.
+	static void Clean()
+	{
 		glUseProgram( 0 );
 		glDisable( GL_SCISSOR_TEST );
 		glDisable( GL_BLEND );
+		glBlendEquation( GL_FUNC_ADD );
+		glBlendFunc( GL_ONE, GL_ZERO );
+		glBindVertexArray( 0 );
+		glBindBuffer( GL_ARRAY_BUFFER, 0 );
+		glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		for( int u = 0; u < 3; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+		}
+		glActiveTexture( GL_TEXTURE0 );
+		glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
 	}
-	glBindVertexArray( 0 );
-	glBindBuffer( GL_ARRAY_BUFFER, 0 );
-	glDeleteVertexArrays( 1, &hostArray );
-	glDeleteBuffers( 1, &hostBuffer );
+};
+
+int runGlstate( const Perturb& perturb )
+{
+	std::printf( "\n=== glstate: the GL state a host hands over, none of it at its default, is the state it gets back from InitGL, every frame "
+	             "(shakes, Mix 0 and 1, the beads, a resize) and DeInitGL; and the frames under it are the frames under a clean state\n" );
+	HostGL host;
+	if( !host.Make() )
+	{
+		Check( false, "the harness's own host program did not link" );
+		return Verdict();
+	}
+	int problems = 0, drawnFrames = 0, initProblems = 0, deinitProblems = 0, pictureDiffs = 0, pictureBits = 0;
+	double pictureWorst = 0.0;
+	std::string what, initWhat, deinitWhat;
+	{
+		//InitGL and DeInitGL on an instance of their own, under the host's state.
+		SnowglobePlugin plugin;
+		plugin.SetHooksForTest( perturb.hooks, perturb.cpuHooks, perturb.physics );
+		GLuint fbo = 0, tex = makeTexture( 64, 36, nullptr );
+		glGenFramebuffers( 1, &fbo );
+		glBindFramebuffer( GL_FRAMEBUFFER, fbo );
+		glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0 );
+		FFGLViewportStruct viewport = {};
+		viewport.width = 64, viewport.height = 36;
+		host.Dirty( fbo, 64, 36 );
+		const bool inited = plugin.InitGL( &viewport ) == FF_SUCCESS;
+		initProblems      = host.Compare( fbo, 64, 36, initWhat ) + ( inited ? 0 : 1 );
+		host.Dirty( fbo, 64, 36 );
+		plugin.DeInitGL();
+		deinitProblems = host.Compare( fbo, 64, 36, deinitWhat );
+		HostGL::Clean();
+		glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		glDeleteFramebuffers( 1, &fbo );
+		glDeleteTextures( 1, &tex );
+	}
+	Rig rig, clean;
+	if( !startRig( rig, 320, 180, perturb ) || !startRig( clean, 320, 180, perturb ) )
+		return 1;
+	for( int frame = 0; frame < 80; ++frame )
+	{
+		if( frame == 60 && ( !rig.Resize( 240, 160 ) || !clean.Resize( 240, 160 ) ) )
+			return 1;
+		for( Rig* r : { &rig, &clean } )
+		{
+			r->plugin.SetTime( frame / 60.0 );
+			r->Set( PT_SHAKE_NOW, frame % 20 == 1 ? 1.0f : 0.0f );
+			r->Set( PT_SNOW, static_cast< float >( frame >= 40 ? Shape::Beads : Shape::Flakes ) );
+			r->Set( PT_MIX, frame % 7 == 3 ? 0.0f : 1.0f );
+		}
+		const int w = rig.width, h = rig.height;
+		//The clean frame: default state, the output cleared.
+		HostGL::Clean();
+		glBindFramebuffer( GL_FRAMEBUFFER, clean.outputFBO );
+		glViewport( 0, 0, w, h );
+		glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+		glClear( GL_COLOR_BUFFER_BIT );
+		if( clean.plugin.ProcessOpenGL( &clean.process ) != FF_SUCCESS )
+			return 1;
+		//The dirty frame: the same output cleared, then the host's state.
+		glBindFramebuffer( GL_FRAMEBUFFER, rig.outputFBO );
+		glClear( GL_COLOR_BUFFER_BIT );
+		host.Dirty( rig.outputFBO, w, h );
+		if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
+			return 1;
+		drawnFrames += rig.plugin.LastFrame().drawn > 0;
+		problems += host.Compare( rig.outputFBO, w, h, what );
+		HostGL::Clean();
+		const Floats a = rig.Output(), b = clean.Output();
+		for( size_t i = 0; i < a.size(); ++i )
+		{
+			const double d = std::fabs( static_cast< double >( a[ i ] ) - b[ i ] );
+			pictureBits += d != 0.0;
+			pictureWorst = std::max( pictureWorst, d );
+			pictureDiffs += d > 1e-3;
+		}
+	}
+	host.Free();
+	Check( initProblems == 0 && deinitProblems == 0,
+	       fmt( "InitGL and DeInitGL under the host's state: %d and %d wrong:%s /%s", initProblems, deinitProblems,
+	            initWhat.empty() ? " none" : initWhat.c_str(), deinitWhat.empty() ? " none" : deinitWhat.c_str() ) );
 	Check( problems == 0 && drawnFrames > 0,
-	       fmt( "80 frames, %d with flakes drawn: viewport, vertex array, array buffer, program, active unit, framebuffer, blend, scissor, clear "
-	            "colour, colour mask, unpack alignment, eight texture units (%d wrong:%s)",
+	       fmt( "80 frames, %d with flakes drawn: viewport, vertex array, array buffer, program, active unit, draw and read framebuffers, "
+	            "renderbuffer, blend function and equation, scissor, clear colour, colour mask, pack and unpack alignment, eight texture units "
+	            "(%d wrong:%s)",
 	            drawnFrames, problems, what.empty() ? " none" : what.c_str() ) );
+	//Bit for bit on a GPU; Apple's software renderer is not always
+	//bit-identical between two instances under load (AGENTS.md), so the line
+	//is a sixteenth of an 8-bit code. A host's blend equation left in place
+	//moves millions of floats by up to 1.
+	Check( pictureDiffs == 0, fmt( "the 80 frames under the host's state against the same frames under a clean one: %d floats differ by more than "
+	                               "1e-3 (want 0); %d differ at all, worst %.2g",
+	                               pictureDiffs, pictureBits, pictureWorst ) );
+	return Verdict();
+}
+
+//===========================================================================
+// --repeat: Resolume draws each instant two or more times (preview, output,
+// thumbnails), SetTime repeating the same time. Nothing may advance on a
+// repeat draw, and the clock-unit vote must pair the wall time with the
+// host's steps, not with the calls.
+//===========================================================================
+namespace
+{
+/// Wall seconds on a steady clock, and a wait that lands within ~0.1 ms.
+double steadyNow()
+{
+	return std::chrono::duration< double >( std::chrono::steady_clock::now().time_since_epoch() ).count();
+}
+void waitUntil( double t )
+{
+	while( steadyNow() < t - 0.002 )
+		usleep( 1000 );
+	while( steadyNow() < t )
+		;
+}
+}
+
+int runRepeat( const Perturb& perturb )
+{
+	std::printf( "\n=== repeat: every frame drawn once and three times at the same host time (the music's kicks through earshot, the host's beat at "
+	             "97 BPM, presses): the same output floats, state and shakes; and the clock-unit vote, left to run on the wall clock, settles "
+	             "(seconds and milliseconds) when each frame is drawn again 16 ms after it, 0.7 ms before the next\n" );
+	struct Case
+	{
+		const char* what;
+		std::function< void( Rig& ) > set;
+	};
+	const Case cases[] = {
+		{ "Kick on the harness's music", []( Rig& r ) {
+			 r.Set( PT_TRIGGER_ON, static_cast< float >( TriggerOn::Kick ) );
+			 r.audio = musicAt;
+		 } },
+		{ "Beat at 97 BPM", []( Rig& r ) {
+			 r.Set( PT_TRIGGER_ON, static_cast< float >( TriggerOn::Beat ) );
+			 r.Set( PT_SHAKE, 0.5f );
+			 r.beatBpm = kOffGridBpm;
+		 } },
+		{ "Button, a press every 50 frames", []( Rig& r ) { r.beforeFrame = [ &r ]( int f ) { r.Set( PT_SHAKE_NOW, f % 50 == 7 ? 1.0f : 0.0f ); }; } },
+	};
+	for( const Case& c : cases )
+	{
+		Floats out[ 2 ];
+		uint64_t hash[ 2 ] = {};
+		std::vector< int64_t > shakes[ 2 ];
+		for( int k = 0; k < 2; ++k )
+		{
+			Rig rig;
+			if( !startRig( rig, 320, 180, perturb ) )
+				return 1;
+			rig.repeats = k == 0 ? 1 : 3;
+			c.set( rig );
+			if( !rig.Render( 240 ) )
+				return 1;
+			out[ k ]  = rig.Output();
+			hash[ k ] = rig.plugin.LastFrame().stateHash;
+			for( const ShakeRecord& s : rig.plugin.ShakeLog() )
+				shakes[ k ].push_back( s.us );
+		}
+		Check( out[ 0 ] == out[ 1 ] && hash[ 0 ] == hash[ 1 ] && shakes[ 0 ] == shakes[ 1 ] && !shakes[ 0 ].empty(),
+		       fmt( "%s, 240 frames: %zu and %zu shakes; output %s, state %s", c.what, shakes[ 0 ].size(), shakes[ 1 ].size(),
+		            out[ 0 ] == out[ 1 ] ? "identical" : "DIFFERS", hash[ 0 ] == hash[ 1 ] ? "identical" : "DIFFERS" ) );
+	}
+	//The vote, on real wall time: frame k at k / 60 s of wall time, its host
+	//time k / 60 (seconds) or 1000 k / 60 + 4.99e8 (milliseconds), and each
+	//frame drawn a second time 16 ms after it.
+	for( const bool millis : { false, true } )
+	{
+		Rig rig;
+		if( !startRig( rig, 160, 90, perturb ) )
+			return 1;
+		rig.plugin.SetClockScaleForTest( 0.0 );//vote, as in a host
+		const double start = steadyNow();
+		int frames = 0;
+		for( ; frames < 30 && rig.plugin.ClockScaleForTest() == 0.0; ++frames )
+		{
+			const double t = frames / 60.0;
+			waitUntil( start + t );
+			rig.plugin.SetTime( millis ? t * 1000.0 + 4.99e8 : t );
+			for( int draw = 0; draw < 2; ++draw )
+			{
+				if( draw == 1 )
+					waitUntil( start + t + 0.016 );
+				glBindFramebuffer( GL_FRAMEBUFFER, rig.outputFBO );
+				glViewport( 0, 0, rig.width, rig.height );
+				if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
+					return 1;
+			}
+		}
+		const double scale = rig.plugin.ClockScaleForTest();
+		const double want  = millis ? 0.001 : 1.0;
+		Check( scale == want, fmt( "SetTime in %s, each frame drawn twice: the unit settled as %g after %d frames (want %g within 30)",
+		                           millis ? "milliseconds" : "seconds", scale, frames, want ) );
+	}
+	return Verdict();
+}
+
+//===========================================================================
+// --diag: the first constructor in a process takes microseconds and touches
+// no disk; the log folder is made in InitGL with mkdir(2), a quote and spaces
+// in its path included.
+//===========================================================================
+std::string spawnOutput( const std::vector< std::string >& args, const std::vector< std::string >& extraEnv )
+{
+	const std::string self = selfPath();
+	std::vector< std::string > env;
+	for( char** e = *_NSGetEnviron(); *e != nullptr; ++e )
+		env.push_back( *e );
+	for( const std::string& e : extraEnv )
+		env.push_back( e );
+	std::vector< char* > envp;
+	for( std::string& s : env )
+		envp.push_back( s.data() );
+	envp.push_back( nullptr );
+	std::vector< std::string > all = { self };
+	all.insert( all.end(), args.begin(), args.end() );
+	std::vector< char* > argv;
+	for( std::string& s : all )
+		argv.push_back( s.data() );
+	argv.push_back( nullptr );
+	int pipeFds[ 2 ];
+	if( pipe( pipeFds ) != 0 )
+		return "";
+	posix_spawn_file_actions_t actions;
+	posix_spawn_file_actions_init( &actions );
+	posix_spawn_file_actions_adddup2( &actions, pipeFds[ 1 ], STDOUT_FILENO );
+	posix_spawn_file_actions_addclose( &actions, pipeFds[ 0 ] );
+	pid_t pid = 0;
+	const int spawned = posix_spawn( &pid, self.c_str(), &actions, nullptr, argv.data(), envp.data() );
+	posix_spawn_file_actions_destroy( &actions );
+	close( pipeFds[ 1 ] );
+	std::string out;
+	char buffer[ 512 ];
+	ssize_t got = 0;
+	while( spawned == 0 && ( got = read( pipeFds[ 0 ], buffer, sizeof( buffer ) ) ) > 0 )
+		out.append( buffer, static_cast< size_t >( got ) );
+	close( pipeFds[ 0 ] );
+	int status = 0;
+	if( spawned == 0 )
+		waitpid( pid, &status, 0 );
+	return out;
+}
+
+bool pathExists( const std::string& path )
+{
+	struct stat st {};
+	return ::stat( path.c_str(), &st ) == 0;
+}
+
+/// The child: the process's first constructor timed, the folder looked for,
+/// then InitGL and the log read back.
+int runDiagChild( const std::string& arg )
+{
+	const char* dir = std::getenv( "SNOWGLOBE_LOG_DIR" );
+	if( dir == nullptr )
+		return 2;
+	SnowglobePlugin::SetConstructorLogForTest( arg == "1" );
+	const auto t0  = std::chrono::steady_clock::now();
+	auto* plugin   = new SnowglobePlugin();
+	const double us = std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now() - t0 ).count();
+	const bool before = pathExists( dir );
+	FFGLViewportStruct viewport = {};
+	viewport.width = 64, viewport.height = 36;
+	const bool inited = plugin->InitGL( &viewport ) == FF_SUCCESS;
+	plugin->DeInitGL();
+	delete plugin;
+	bool logged = false;
+	if( DIR* d = opendir( dir ) )
+	{
+		while( dirent* e = readdir( d ) )
+		{
+			const std::string name = e->d_name;
+			if( name.rfind( "snowglobe.", 0 ) != 0 )
+				continue;
+			std::ifstream file( std::string( dir ) + "/" + name );
+			std::string text( ( std::istreambuf_iterator< char >( file ) ), std::istreambuf_iterator< char >() );
+			logged = logged || text.find( "initialised" ) != std::string::npos;
+		}
+		closedir( d );
+	}
+	std::printf( "diag us=%.1f before=%d inited=%d logged=%d\n", us, before ? 1 : 0, inited ? 1 : 0, logged ? 1 : 0 );
+	return 0;
+}
+
+int runDiag( const Perturb& perturb )
+{
+	std::printf( "\n=== diag: in a fresh process the first SnowglobePlugin constructor (statics included) under 250 us, best of 5 processes (a quarter of "
+	             "the fleet's 1 ms, so load can't push it over; earshot's engine there was 0.58 ms), and no log folder made by it; InitGL makes the folder, three levels deep with a quote and spaces in its path, and writes the log\n" );
+	const char* tmp      = std::getenv( "TMPDIR" );
+	const std::string root = std::string( tmp && *tmp ? tmp : "/tmp" ) + "/sgdiag." + std::to_string( getpid() );
+	double best = 1e9;
+	int madeEarly = 0, notInited = 0, notLogged = 0, unreported = 0;
+	for( int run = 0; run < 5; ++run )
+	{
+		const std::string dir = root + "/run " + std::to_string( run ) + "/it's here/logs";
+		const std::string out = spawnOutput( { "--diag-child", perturb.model == 7 ? "1" : "0" }, { "SNOWGLOBE_LOG_DIR=" + dir } );
+		double us = 0.0;
+		int before = 0, inited = 0, logged = 0;
+		const size_t at = out.find( "diag us=" );
+		if( at == std::string::npos || std::sscanf( out.c_str() + at, "diag us=%lf before=%d inited=%d logged=%d", &us, &before, &inited, &logged ) != 4 )
+		{
+			++unreported;
+			continue;
+		}
+		best = std::min( best, us );
+		madeEarly += before;
+		notInited += !inited;
+		notLogged += !logged;
+	}
+	const std::string clean = "rm -rf '" + root + "'";//the harness's own scratch, never a plugin path
+	(void)std::system( clean.c_str() );
+	Check( unreported == 0 && best < 250.0 && madeEarly == 0,
+	       fmt( "the first constructor: best %.1f us of 5 processes (limit 250); the log folder there before InitGL in %d of 5; %d children "
+	            "did not report",
+	            best, madeEarly, unreported ) );
+	Check( unreported == 0 && notInited == 0 && notLogged == 0,
+	       fmt( "InitGL under a log folder with a quote and spaces in its path, 3 levels new: %d of 5 failed InitGL, %d of 5 wrote no log", notInited,
+	            notLogged ) );
 	return Verdict();
 }
 

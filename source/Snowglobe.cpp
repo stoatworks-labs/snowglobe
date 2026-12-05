@@ -1,5 +1,7 @@
 #include "Snowglobe.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -63,10 +65,35 @@ void planeOf( V3 n, V3& e1, V3& e2 )
 
 static_assert( PT_COUNT - PT_ABOUT_TEXT == stoatworks::about::kParamCount, "the About run no longer matches StoatworksAbout.h" );
 
+namespace
+{
+bool g_constructorLog = false;///< --diag's negative control only
+}
+void SnowglobePlugin::SetConstructorLogForTest( bool on )
+{
+	g_constructorLog = on;
+}
+
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+[[maybe_unused]] void presetLog( const std::string& message )
+{
+	snowglobe::diag::init();
+	snowglobe::diag::info( message );
+}
+} // namespace
+
 SnowglobePlugin::SnowglobePlugin() :
 	hostOrder( HostOrder() )
 {
+	//Microseconds, and no disk: Arena 7.29 deletes the SDK's prototype
+	//mid-instantiateGL if a constructor is slow. The log opens in InitGL.
+	if( g_constructorLog )
+		diag::init();
 	SetMinInputs( 1 );
 	SetMaxInputs( 1 );
 	SetTimeSupported( true );
@@ -117,6 +144,12 @@ SnowglobePlugin::SnowglobePlugin() :
 	}
 	for( FFUInt32 i = PT_ABOUT_TEXT; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+#if !defined( __EMSCRIPTEN__ )
+	stoatworks::arena_presets::installBundled( &presetLog );
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -143,6 +176,9 @@ void SnowglobePlugin::uniform( const FFGLShader& shader, const char* name, float
 //---------------------------------------------------------------------------
 FFResult SnowglobePlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//The host's state, put back: the SDK's quad leaves the vertex array and
+	//array buffer at 0, and a compile may move the program.
+	ScopedGLState restore;
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -179,9 +215,6 @@ FFResult SnowglobePlugin::InitGL( const FFGLViewportStruct* vp )
 		return FF_FAIL;
 	}
 	//The flakes' instance buffer: two vec4 per flake, divisor 1.
-	GLint savedVao = 0, savedBuffer = 0;
-	glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &savedVao );
-	glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &savedBuffer );
 	glGenVertexArrays( 1, &flakeVao );
 	glGenBuffers( 1, &flakeVbo );
 	glBindVertexArray( flakeVao );
@@ -193,8 +226,11 @@ FFResult SnowglobePlugin::InitGL( const FFGLViewportStruct* vp )
 		glVertexAttribPointer( a, 4, GL_FLOAT, GL_FALSE, 8 * sizeof( float ), reinterpret_cast< const void* >( static_cast< uintptr_t >( a * 4 * sizeof( float ) ) ) );
 		glVertexAttribDivisor( a, 1 );
 	}
-	glBindVertexArray( static_cast< GLuint >( savedVao ) );
-	glBindBuffer( GL_ARRAY_BUFFER, static_cast< GLuint >( savedBuffer ) );
+	//Slow one-time work belongs here, not in the constructor: earshot's
+	//engine. (The device list waits for the first frame under Kick: only by
+	//then is the host's restored Trigger On certain, and the gate is that a
+	//composition saved on Beat or Button never reaches CoreAudio.)
+	audio.Prepare();
 	diag::info( "initialised" );
 	return CFFGLPlugin::InitGL( vp );
 }
@@ -228,9 +264,16 @@ void SnowglobePlugin::UpdateClock()
 			}
 		}
 	}
+	//The wall time is paired with the host's step, not with the call:
+	//Resolume draws each instant two or more times (preview, output,
+	//thumbnails), and a repeat late in the frame left the next real step a
+	//sliver of wall time, a ratio of 10-100 that voted for neither unit, so
+	//the plugin could stay on its wall clock for good.
+	const bool hostMoved = raw < 0.0 || raw != lastRawTime || ( cpuHooks & kCpuRepeatAdvances );
 	if( raw >= 0.0 )
 		lastRawTime = raw;
-	lastWallTime = wallNow;
+	if( hostMoved )
+		lastWallTime = wallNow;
 
 	double seconds = ( raw >= 0.0 && clockScale != 0.0 ) ? raw * clockScale : wallNow - wallStart;
 	if( cpuHooks & kCpuFloatClock )
@@ -492,13 +535,14 @@ void SnowglobePlugin::buildFlakes( const Physics& p, int width, int height, doub
 	}
 	//Back to front: the card's far side first (z ascending), the index
 	//breaking ties so the order never depends on the sort.
-	std::vector< std::pair< double, int > > order;
-	order.reserve( drawn.size() );
+	//Members, cleared, not locals: no heap traffic per frame once grown.
+	std::vector< std::pair< double, int > >& order = sortOrder;
+	order.clear();
 	for( size_t k = 0; k < drawn.size(); ++k )
 		order.emplace_back( positions[ static_cast< size_t >( drawn[ k ].index ) ].z, static_cast< int >( k ) );
 	std::sort( order.begin(), order.end() );
-	std::vector< DrawnFlake > sorted;
-	sorted.reserve( drawn.size() );
+	std::vector< DrawnFlake >& sorted = sortedDrawn;
+	sorted.clear();
 	for( const auto& o : order )
 		sorted.push_back( drawn[ static_cast< size_t >( o.second ) ] );
 	drawn.swap( sorted );
@@ -644,17 +688,16 @@ FFResult SnowglobePlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	glUniform2i( where( compositeShader, "InputSize" ), static_cast< int >( input->Width ), static_cast< int >( input->Height ) );
 	uniform( compositeShader, "MixAmount", std::clamp( params[ PT_MIX ], 0.0f, 1.0f ) );
 	quad.Draw();
+	//The guard puts back the host's program, units, framebuffers and the rest.
 	if( cpuHooks & kCpuLeakState )
-		return FF_SUCCESS;//the negative control: the program and two textures left bound
-	unbindTextureUnits( 2 );
-	glActiveTexture( GL_TEXTURE0 );
-	glUseProgram( 0 );
+		restore.restoreBindings = false;//the negative control: the program and two textures left bound
 	return FF_SUCCESS;
 }
 
 //---------------------------------------------------------------------------
 FFResult SnowglobePlugin::DeInitGL()
 {
+	ScopedGLState restore;
 	uniformCache.clear();
 	sceneShader.FreeGLResources();
 	flakeShader.FreeGLResources();

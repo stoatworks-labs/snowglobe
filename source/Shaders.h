@@ -44,8 +44,9 @@ std::string AssembleVertex( Pass pass );
 /// negative control: a model that must make a check FAIL.
 enum Hook : int
 {
-	kHookNoPremultiply = 1 << 0,///< the clip sampled straight: what is under alpha 0 leaks
+	kHookNoPremultiply = 1 << 0,///< the clip's colour not clipped to its alpha: what is under alpha 0 leaks
 	kHookNoRefract     = 1 << 1,///< the rays go straight through the fill
-	kHookHardEdge      = 1 << 2 ///< flakes drawn without their edge ramp (coverage 0 or 1)
+	kHookHardEdge      = 1 << 2,///< flakes drawn without their edge ramp (coverage 0 or 1)
+	kHookStraight      = 1 << 3 ///< the clip taken as straight alpha and the output written straight (0.1.2's rule)
 };
 } // namespace snowglobe::shaders

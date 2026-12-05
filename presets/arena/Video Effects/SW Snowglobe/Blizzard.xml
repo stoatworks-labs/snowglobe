@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Blizzard" uniqueId="SG01" className="SW Snowglobe">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Snowglobe" type="DryWetEffect" uniqueTypeId="SG01" uniqueId="8512075515528" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Snowglobe" type="FFGLEffect" uniqueTypeId="SG01" uniqueId="4679059532068" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamRange name="Shake" T="DOUBLE" default="0.30000001192092896" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Snow" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Size" T="DOUBLE" default="0.8436402678489685" value="0.4857">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Range" T="DOUBLE" default="0.3333333432674408" value="0.3333">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Count" T="DOUBLE" default="0.6069119572639465" value="0.9455">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Fill" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="SG01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

@@ -195,7 +195,7 @@ step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 # Every claim the README makes. The picture checks run at both rasters
 # themselves; rate, clock, triggers, hostfft and coreaudio measure time and
 # the audio path, and run at 320x180; model, names and cues need no GL context.
-CHECKS="fall settle swirl still grid magnify flakes rate clock resize alpha triggers hostfft coreaudio glstate robust model names cues"
+CHECKS="fall settle swirl still grid magnify flakes rate clock resize alpha triggers hostfft coreaudio glstate robust model names cues repeat diag"
 for check in $CHECKS; do
 	if out=$( "$SGTEST" --$check 2>&1 ); then
 		printf '   ok   sgtest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | command grep -c '^  ok' )"
@@ -321,6 +321,22 @@ status=0
 "$SGTEST" --film 180 --size 64x36 --wav "$quiet" > "$b" 2>/dev/null || fail "--film with a WAV of silence"
 ! cmp -s "$a" "$b" || fail "--wav: a WAV of kicks gave the same frames as a WAV of silence"
 echo "ok   --wav: a text file refused (exit 2); a WAV of kicks shakes the globe, a WAV of silence does not"
+# --repeat (the fleet's repeat guard): Resolume draws each instant two or more
+# times (preview, output, thumbnails) with SetTime repeating the same time.
+# Every frame drawn three times must give the frames drawn once, byte for
+# byte: the music's kicks, the host's beat and a press.
+printf '30 Shake Now 1\n31 Shake Now 0\n' > "$cues"
+repeat_same() {
+	local once thrice; once=$( mktemp ); thrice=$( mktemp )
+	"$SGTEST" --film 180 --size 64x36 "$@" > "$once" 2>/dev/null || fail "--film $*"
+	"$SGTEST" --film 180 --size 64x36 --repeat 3 "$@" > "$thrice" 2>/dev/null || fail "--film --repeat 3 $*"
+	cmp -s "$once" "$thrice" || fail "--repeat 3 changed the frames: $*"
+	rm -f "$once" "$thrice"
+}
+repeat_same --wav "$kicks"
+repeat_same --beat 97 --set "Trigger On=Beat"
+repeat_same --script "$cues" --set "Trigger On=Button"
+echo "ok   --repeat 3: every frame drawn three times at the same host time gives the frames drawn once, byte for byte (kicks, the beat, a press)"
 rm -f "$raw" "$cues" "$out" "$kicks" "$quiet" "$a" "$b"
 
 #---------------------------------------------------------------------------
@@ -352,6 +368,22 @@ python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
 # control that acts only with another one set (AGENTS.md lists them; today
 # none does, so this must pass too).
 python3 tools/sweep.py --build "$BUILD" --bare || fail "a control dead without its context"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"

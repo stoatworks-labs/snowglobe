@@ -19,9 +19,21 @@ namespace snowglobe
     a sample count of one -- and every one of them has to put the state back.
     Doing that by hand at each `return` is how one of them ends up missing it.
 */
+/// Texture units this plugin binds (the composite's clip and globe).
+constexpr int kSavedUnits = 2;
+
 struct SavedGLState
 {
 	GLint viewport[ 4 ];
+	GLint blendEquationRGB;
+	GLint blendEquationAlpha;
+	GLint program;
+	GLint drawFramebuffer;
+	GLint readFramebuffer;
+	GLint renderbuffer;
+	GLint textures[ kSavedUnits ];
+	GLint packAlignment;
+	GLint unpackAlignment;
 	GLboolean blend;
 	GLint blendSrcRGB;
 	GLint blendDstRGB;
@@ -62,12 +74,30 @@ struct SavedGLState
 		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vertexArray );
 		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &arrayBuffer );
 		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeTexture );
+		//The rest of what a frame, InitGL or DeInitGL can move: the SDK's
+		//scoped bindings reset to 0 rather than restore (the FBO's revert
+		//puts both framebuffers back but the renderbuffer, texture and VAO
+		//ones do not), and the passes bind a program and two units by hand.
+		glGetIntegerv( GL_BLEND_EQUATION_RGB, &blendEquationRGB );
+		glGetIntegerv( GL_BLEND_EQUATION_ALPHA, &blendEquationAlpha );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer );
+		glGetIntegerv( GL_RENDERBUFFER_BINDING, &renderbuffer );
+		for( int unit = 0; unit < kSavedUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &textures[ unit ] );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &packAlignment );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpackAlignment );
 		//The count pass turns colour writes off; a host that found them off
 		//would draw nothing after us.
 		glGetBooleanv( GL_COLOR_WRITEMASK, colourMask );
 	}
 
-	void Restore() const
+	void Restore( bool bindings = true ) const
 	{
 		glViewport( viewport[ 0 ], viewport[ 1 ], viewport[ 2 ], viewport[ 3 ] );
 		glClearColor( clearColour[ 0 ], clearColour[ 1 ], clearColour[ 2 ], clearColour[ 3 ] );
@@ -90,15 +120,38 @@ struct SavedGLState
 		//across plugin calls would otherwise find it gone.
 		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
 		glBindBuffer( GL_ARRAY_BUFFER, static_cast< GLuint >( arrayBuffer ) );
+		glBlendEquationSeparate( static_cast< GLenum >( blendEquationRGB ), static_cast< GLenum >( blendEquationAlpha ) );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFramebuffer ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFramebuffer ) );
+		glBindRenderbuffer( GL_RENDERBUFFER, static_cast< GLuint >( renderbuffer ) );
+		glPixelStorei( GL_PACK_ALIGNMENT, packAlignment );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, unpackAlignment );
+		//`bindings` false is the harness's negative control only: the
+		//program and the units left as the passes bound them.
+		if( bindings )
+		{
+			glUseProgram( static_cast< GLuint >( program ) );
+			for( int unit = 0; unit < kSavedUnits; ++unit )
+			{
+				glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+				glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( textures[ unit ] ) );
+			}
+		}
 		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 		glColorMask( colourMask[ 0 ], colourMask[ 1 ], colourMask[ 2 ], colourMask[ 3 ] );
 	}
 };
 
 /// Capture on the way in, restore on the way out, whichever way out it is.
+///
+/// InitGL and DeInitGL take one too: the SDK's quad and shader helpers leave
+/// the vertex array and array buffer at 0, and a host that keeps its own bound
+/// across plugin calls would find it gone (wetplate, toner and fax all leaked
+/// exactly that from InitGL).
 struct ScopedGLState
 {
 	SavedGLState saved;
+	bool restoreBindings = true;///< false only for the harness's negative control
 
 	ScopedGLState()
 	{
@@ -106,10 +159,17 @@ struct ScopedGLState
 		glDisable( GL_DEPTH_TEST );
 		glDisable( GL_CULL_FACE );
 		glDisable( GL_SCISSOR_TEST );
+		//The flakes' "over" assumes an add: a host that left GL_MAX or a
+		//subtract would change the picture.
+		glBlendEquation( GL_FUNC_ADD );
+		//Every binding from here on is on units 0 and 1, the ones saved: the
+		//SDK's scoped texture binding (PassBuffer's allocation) clears the
+		//active unit to 0, and a host may hand over any unit active.
+		glActiveTexture( GL_TEXTURE0 );
 	}
 	~ScopedGLState()
 	{
-		saved.Restore();
+		saved.Restore( restoreBindings );
 	}
 
 	ScopedGLState( const ScopedGLState& ) = delete;

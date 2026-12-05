@@ -32,7 +32,8 @@ enum CpuHook : int
 	kCpuDropPresses     = 1 << 8,///< presses between two frames collapse to one
 	kCpuNoDominance     = 1 << 9, ///< a band-0 onset is a kick whatever the other bands carry
 	kCpuIgnoreHostRate  = 1 << 10,///< the host's sample rate never reaches earshot's host-bin law
-	kCpuHostCentreOnly  = 1 << 11 ///< each host bin filed whole under the band holding its centre (earshot 8124191's rule)
+	kCpuHostCentreOnly  = 1 << 11,///< each host bin filed whole under the band holding its centre (earshot 8124191's rule)
+	kCpuRepeatAdvances  = 1 << 12 ///< a repeat draw at the same host time votes on the clock unit against the wall time since the last call
 };
 
 /// Kicks are earshot onsets in this band only (40-160 Hz).
@@ -109,6 +110,13 @@ public:
 	{
 		clockScale = scale;
 	}
+	double ClockScaleForTest() const
+	{
+		return clockScale;
+	}
+	/// Every instance constructed afterwards opens the log from its
+	/// constructor (the fleet's old diag::init() there): --diag's negative control.
+	static void SetConstructorLogForTest( bool on );
 	void SetHooksForTest( int shaderBits, int cpuBits, int physicsBits )
 	{
 		hooks    = shaderBits;
@@ -176,6 +184,8 @@ private:
 	std::vector< ShakeEvent > queued;
 	std::vector< V3 > positions;
 	std::vector< DrawnFlake > drawn;
+	std::vector< std::pair< double, int > > sortOrder;///< buildFlakes' scratch
+	std::vector< DrawnFlake > sortedDrawn;             ///< buildFlakes' scratch
 	std::vector< float > instances;
 	int behindCount   = 0;
 	int countOverride = -1;

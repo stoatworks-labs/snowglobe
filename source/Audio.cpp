@@ -43,6 +43,23 @@ void AudioInput::SetBackendFactoryForTest( BackendFactory factory )
 
 AudioInput::AudioInput()
 {
+	//No engine here: its buffers and tables took about half a millisecond,
+	//and a constructor must take microseconds (Arena 7.29 deletes the SDK's
+	//prototype mid-instantiateGL behind a slow one). The plugin's InitGL
+	//calls Prepare(); every use makes it if that has not happened.
+	slots.reserve( kInputSlots );
+	slots.push_back( { kHostFftLabel, "", 0.0f } );
+	slots.push_back( { kDefaultLabel, earshot::kDefaultDevice, earshot::deviceKey( earshot::kDefaultDevice ) } );
+	while( static_cast< int >( slots.size() ) < kInputSlots )
+		slots.push_back( { kEmptySlot, "", 0.0f } );
+}
+
+AudioInput::~AudioInput() = default;
+
+earshot::Engine& AudioInput::Prepare()
+{
+	if( engine )
+		return *engine;
 	//The engine opens nothing until selectDevice: its miniaudio context is
 	//made in open() and enumerate(), never here (earshot src/Miniaudio.cpp).
 	if( g_factory != nullptr )
@@ -51,13 +68,8 @@ AudioInput::AudioInput()
 		engine = std::make_unique< earshot::Engine >( makeConfig() );
 	if( !engine->ok() )
 		diag::error( "earshot could not allocate: no onsets" );
-	slots.push_back( { kHostFftLabel, "", 0.0f } );
-	slots.push_back( { kDefaultLabel, earshot::kDefaultDevice, earshot::deviceKey( earshot::kDefaultDevice ) } );
-	while( static_cast< int >( slots.size() ) < kInputSlots )
-		slots.push_back( { kEmptySlot, "", 0.0f } );
+	return *engine;
 }
-
-AudioInput::~AudioInput() = default;
 
 bool AudioInput::EnsureListed()
 {
@@ -112,7 +124,7 @@ void AudioInput::Apply()
 		return;
 	applied = name;
 	feeding = false;//any select ends a feed
-	engine->selectDevice( name.c_str() );
+	Prepare().selectDevice( name.c_str() );
 	diag::info( "audio input: " + ( name.empty() ? std::string( "Resolume FFT" ) : name ) );
 }
 
@@ -121,7 +133,7 @@ void AudioInput::Release()
 	if( applied.empty() )
 		return;
 	applied.clear();
-	engine->selectDevice( "" );
+	Prepare().selectDevice( "" );
 	diag::info( "audio input closed: Trigger On is not Kick" );
 }
 
@@ -132,38 +144,39 @@ void AudioInput::SetHostRate( unsigned int rate )
 	hostRate         = rate;
 	earshot::Config c = makeConfig();
 	c.hostBins.sampleRate = static_cast< double >( rate );
-	engine->configure( c );
+	Prepare().configure( c );
 	diag::info( "host audio at " + std::to_string( rate ) + " Hz: Resolume's FFT bins are " + std::to_string( rate / 128u ) + " Hz each" );
 }
 
 void AudioInput::SetHostCentreOnlyForTest( bool on )
 {
-	engine->mutations().hostCentreOnly = on;
+	Prepare().mutations().hostCentreOnly = on;
 }
 
-double AudioInput::HostRateForTest() const
+double AudioInput::HostRateForTest()
 {
-	return engine->config().hostBins.sampleRate;
+	return Prepare().config().hostBins.sampleRate;
 }
 
 const earshot::Frame& AudioInput::Update( double hostSeconds, const float* bins, int binCount )
 {
-	return engine->update( hostSeconds, bins, binCount );
+	return Prepare().update( hostSeconds, bins, binCount );
 }
 
 const earshot::Frame& AudioInput::Frame() const
 {
-	return engine->frame();
+	static const earshot::Frame kNone;
+	return engine ? engine->frame() : kNone;
 }
 
 void AudioInput::Feed( const float* interleaved, int frames, int rate, int channels )
 {
 	if( !feeding )
 	{
-		engine->feedBegin( rate, channels );
+		Prepare().feedBegin( rate, channels );
 		feeding = true;
 	}
-	engine->feed( interleaved, frames );
+	Prepare().feed( interleaved, frames );
 }
 
 } // namespace snowglobe

@@ -65,6 +65,11 @@ public:
 	AudioInput();
 	~AudioInput();
 
+	/// Make earshot's engine (buffers and tables, about half a millisecond),
+	/// once. The plugin calls it from InitGL, never from its constructor;
+	/// every use below calls it too, so nothing depends on the order.
+	earshot::Engine& Prepare();
+
 	/// List the devices once, if allowed. True when the slots changed.
 	bool EnsureListed();
 	const std::vector< DeviceSlot >& Slots() const
@@ -101,7 +106,7 @@ public:
 	/// band holding its centre (snapshot 8124191's rule).
 	void SetHostCentreOnlyForTest( bool on );
 	/// The rate earshot reads the host's bins at.
-	double HostRateForTest() const;
+	double HostRateForTest();
 
 private:
 	std::unique_ptr< earshot::Engine > engine;

@@ -8,7 +8,7 @@
 > shake it too. Resolume's lowest FFT bin holds everything below 375 Hz, so on Resolume's FFT a
 > bass line shakes it as well as a kick (see [In Resolume](#in-resolume)).** v0.1.3 has met
 > Resolume only through Arena 7.29's REST API on the Mac, where its five presets were listed,
-> recalled exactly and drawn as stills; v0.1.3 on Windows: WINDOWS_PENDING. What's established is established
+> recalled exactly and drawn as stills; v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped). What's established is established
 > by an offline harness, `sgtest`, that drives the real plugin class through the same
 > `ProcessOpenGL` a host calls, in a headless GL context on a synthetic clock, on this Mac's GPU
 > at 1280x720 and 320x180 and on Apple's software renderer, and feeds it audio through the same
@@ -196,7 +196,7 @@ None of the five flashes more than the defaults: see [Status](#status).
 loads, every one of the five presets is listed under SW Snowglobe and recalls exactly the values
 `presets/arena.json` asks for, read back through the API, and each was drawn there as a still on
 a test picture, with no audio playing, so none of them was seen shaking. The fixes above are
-proven by the harness, not watched in Resolume. v0.1.3 on Windows: WINDOWS_PENDING.
+proven by the harness, not watched in Resolume. v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 
 **v0.1.2, 3 December 2026: each group in one section.** v0.1.2 sends the controls in the user
 guide's order; v0.1.1 split Shake and Globe in two in Arena's panel. Names and groups are
@@ -224,7 +224,7 @@ No OpenFX port; a [browser demo](#browser-demo) and a [user guide](https://stoat
   listed under SW Snowglobe and each recalls exactly the values in `presets/arena.json`, read
   back through the API; each was drawn as a still on a test picture with no audio playing, so the
   stills show the snow at rest, not a shake. Nothing more was done in Resolume with v0.1.3.
-- **v0.1.3, Windows:** WINDOWS_PENDING.
+- **v0.1.3, Windows:** Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 - **Windows: Arena 7.27.1 on win-lab** (Mesa llvmpipe, no GPU, no sound device), with the x64 DLL
   the release workflow built from this source: for v0.1.0 once from a build before the tag and
   again from the release's own zip (the two DLLs differ by hash), and for v0.1.1 from the

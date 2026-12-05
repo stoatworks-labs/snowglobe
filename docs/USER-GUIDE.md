@@ -38,7 +38,7 @@ transparent.*
 > [Where the audio comes from](#where-the-audio-comes-from)).
 > v0.1.3 itself has met Resolume only through Arena 7.29's REST API on a Mac: it
 > loads, and its five [presets](#presets-in-resolumes-preset-menu) are listed, recall exactly and
-> were drawn there as stills. v0.1.3 on Windows: WINDOWS_PENDING.
+> were drawn there as stills. v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 > **No live audio input has ever been opened**, and it has **never been in a show**. The globe's
 > size, how hard a shake is and how high it throws the snow are chosen, not measured (see
 > [Known limits](#known-limits)). Try it on a spare layer before you put it in a show.
@@ -405,7 +405,7 @@ Windows  %LOCALAPPDATA%\snowglobe\logs\snowglobe.YYYY-MM-DD.log
 - **v0.1.3 has only been loaded in Resolume through Arena 7.29's REST API on a Mac**: its five
   presets listed, recalled exactly and drawn as stills, with no music playing. Its fixes (soft
   edges, the drawing state, the clock under repeat draws, the quicker start) are proven by the
-  offline harness, not watched in Resolume. v0.1.3 on Windows: WINDOWS_PENDING.
+  offline harness, not watched in Resolume. v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 - **Run in Resolume only briefly**, on one layer over a still, in Arena 7.29.0 on a Mac and
   7.27.1 on Windows (software rendering, no sound device): it loads, registers and shows its
   controls as declared, renders, holds still at rest, the controls that act on a still globe

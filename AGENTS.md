@@ -42,7 +42,7 @@ the bundle, and the "Arena presets" step. What changed:
 
 **In Resolume:** Arena 7.29 on this Mac loaded it over its REST API, listed and recalled every
 preset exactly and drew a contact sheet of stills on a silent rig (so the stills show snow at
-rest, no shaking); nothing more. v0.1.3 on Windows: WINDOWS_PENDING.
+rest, no shaking); nothing more. v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 
 **v0.1.2, 2026-12-03: each group's controls together in Arena.** Arena starts a new section each
 time the group changes from one control to the next; v0.1.1 showed Shake and Globe twice each
@@ -389,7 +389,7 @@ summed) is inferred from the measurement, not seen; the law measured on one Mac,
 
 Not done: Kick from a live device; Kick on Resolume's FFT on Windows (win-lab has no sound
 device); v0.1.3 in Arena beyond the REST load and preset recall (none of its fixes watched
-there); v0.1.3 on Windows (WINDOWS_PENDING); an OpenFX port; a 4K bench.
+there); v0.1.3 on Windows (Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 5 presets exactly; the gate passed 9 checks and failed none (2 skipped)); an OpenFX port; a 4K bench.
 
 ## Would this hold on another rasteriser, at another raster?
 

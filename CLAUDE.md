@@ -28,7 +28,9 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
 - Render offline: `./build/sgtest --out /tmp/s.png` (the defaults on the harness's colour card,
   fed the harness's kicks and hats through earshot's `feed()`, 12 s in); `--frames N`,
   `--size WxH`, `--clip F` (raw RGBA at `--size`), `--silent`, `--beat BPM` (the host's beat:
-  set `Trigger On=Beat` to use it).
+  set `Trigger On=Beat` to use it), `--repeat N` (every frame drawn N times at the same host
+  time, as Resolume draws for its preview, output and thumbnails; with `--pipe`, `--film` and
+  a still).
 - List parameters: `./build/sgtest --list`
 - Set anything by name: `./build/sgtest --set "Snow=Beads" --set "Fill=0.5"` (a standard
   control takes the host's 0..1; an option takes its name; anything else, `nan` and values
@@ -52,8 +54,9 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
   ad-hoc signature, `oxbow probe` and `selftest` -- oxbow and TMPDIR are required, never
   skipped; every check at 1280x720 and 320x180; every picture check again on Apple's software
   renderer at 320x180; `--offline`; the box rule's error against `--flakes`' tolerances;
-  Arena's alpha clips and the defaults' measurement through `--pipe`; the pipe; the negative
-  controls; 46 mutants; the sweep, and again bare; the bench). The build directory (default
+  Arena's alpha clips and the defaults' measurement through `--pipe`; the pipe, and `--film`
+  against `--film --repeat 3` byte for byte (kicks, the beat, a press); the negative controls;
+  47 mutants; the sweep, and again bare; the "Arena presets" step; the bench). The build directory (default
   `build-verify/`) is cleared first; `KEEP_BUILD=1` reuses it.
 - One check at a time, each at both rasters (`--size WxH`: that raster alone):
   - **Physics, off the pixels**: `--fall` (single flakes' speeds against Katz's disc law and
@@ -68,12 +71,24 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
     `--alpha`, `--triggers` (button, beats inside the frame, kicks through earshot),
     `--hostfft` (kicks from Resolume's FFT: a drum loop made into 64 bins the way Arena was
     measured to make them, at 48 and 44.1 kHz; GPU only, not on the software renderer),
-    `--coreaudio` (an interposer counts audio calls in a child), `--glstate`, `--robust`.
+    `--coreaudio` (an interposer counts audio calls in a child), `--glstate` (a dirtied host
+    state back unchanged from InitGL, 80 frames and DeInitGL, and the frames under it within
+    1e-3 of a clean state's: Apple's software renderer is not bit-identical between two
+    instances under load), `--robust`, `--repeat` (once against three draws a frame: output,
+    state, shakes; and the clock vote settling with each frame drawn twice), `--diag` (the first
+    constructor under 250 µs in a fresh process with no log folder made, and InitGL logging
+    through a path with a quote and spaces; children via `--diag-child`). `--repeat` and
+    `--diag` run on the GPU pass only.
   - **No GL**: `--model`, `--names`, `--cues` (also under `--offline`).
-- The checks can fail: `./build/sgtest --negative` (31 wrong models), `tools/mutate.sh`
-  (46 one-character mutants, arm64, 320x180, perl alarm at 300 s; its own tree, never a shared
+- The checks can fail: `./build/sgtest --negative` (34 wrong models; the hooks include
+  `kHookStraight`, v0.1.2's straight-alpha rule, `kHookNoPremultiply`, colour not clipped to
+  alpha, and the CPU hook `kCpuRepeatAdvances`), `tools/mutate.sh`
+  (47 one-character mutants, arm64, 320x180, perl alarm at 300 s; its own tree, never a shared
   one; `tools/mutate.sh TEXT` runs only those whose description contains TEXT).
 - No dead controls: `python3 tools/sweep.py --build build` (`--bare` drops the contexts).
+- The Arena presets are current: verify.sh's "Arena presets" step runs the kit's
+  `arena_presets.py build . --check` (kit path overridable with `ARENA_PRESETS_KIT`; skipped
+  loudly without the backend checkout).
 - The demo clips: `python3 tools/clips.py alpha|defaults --build build` (Arena's media, read
   only).
 - Where `--flakes`' tolerances come from: `python3 tools/coverage.py`.
@@ -92,6 +107,25 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
   demo/tools/check_shaders.py --write`. verify.sh fails until you do. Against sgtest: `python3
   demo/tools/crosscheck.py --sgtest build/sgtest`. `demo/vendor/` is the kit, synced from
   stoatworks-backend's `resolume-demo/sync.sh`: never edit it here.
+
+## Arena presets
+- SW Snowglobe (`presets/arena/Video Effects/SW Snowglobe/`) has five, all Arena-only (there
+  is no Preset control): Blizzard, Glitter, Big Flakes, Syrup, Fine Dust. Ledger `SG01`
+  (`arena_presets_embed(snowglobe_core … SG01)`). AGENTS.md "Arena-native presets" has them
+  in the plugin's units.
+- **`presets/arena.json` is hand-written**, in the host's 0..1. Edit it, then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  for `presets/arena/**.xml`, compiled in by `cmake/ArenaPresets.cmake`. Commit both: the build
+  only embeds the XML. Choices are by option NAME, looked up in `presets/arena-schema.json`.
+- `keep`: Audio Input, Audio, Trigger On, Mix, Globe, Opacity (Arena's). Shake Now is an event
+  and can't be stored; the About block is never carried.
+- `presets/arena-schema.json` is `arena_presets.py harvest <worktree>` against a running Arena;
+  redo it when a control changes. `check` and `shots` need Arena restarted on the new build.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's
+  `sync.sh`; edit the master. The constructor calls `installBundled`, which writes only inside
+  Arena/Avenue, once per process, and never deletes: keep preset names stable once shipped.
+  The wasm leaves `ArenaPresets.cpp` out (build-wasm.sh, check_shaders.py) and the call is
+  under `#if !defined( __EMSCRIPTEN__ )`.
 
 ## Notes
 - **Units are metres and seconds in the physics, R = 40 mm, the globe's centre the origin, y
@@ -113,6 +147,15 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
   instantiate the plugin.
 - `snowglobe_core` is an OBJECT library: the plugin registers itself from a file-scope
   constructor nothing references.
+- **The plugin's constructor takes microseconds** (Arena 7.29 deletes the SDK's prototype
+  mid-instantiateGL behind a slow one): no earshot engine (`AudioInput::Prepare()` in the first
+  InitGL), no log, no device list; outside Resolume it touches no disk (inside, the preset
+  installer's first run writes the presets and one log line). `--diag` holds it to 250 µs.
+- **Every GL entry point runs under `ScopedGLState`** (`GLState.h`), InitGL and DeInitGL
+  included. The SDK's scoped texture binding clears whichever unit is active, so the guard
+  sets unit 0 before any binding; the frame draws with `GL_FUNC_ADD`.
+- **Premultiplied in and out**: the clip is read premultiplied, colour clipped to its alpha,
+  and written premultiplied (Arena's rule for an effect). Never premultiply the input again.
 - The macOS build must be universal. Check with `lipo`, never the build log.
 - `external/earshot/` is a snapshot of earshot (`github.com/stoatworks-labs/earshot`) at
   `02306da`, unpatched (`SNAPSHOT`). Never edit it here; change earshot upstream and take a new
@@ -138,4 +181,6 @@ trace or the flake coverage (`source/Shaders.cpp`), the event times (`gatherEven
     ~/Library/Logs/snowglobe/snowglobe.YYYY-MM-DD.log
     %LOCALAPPDATA%\snowglobe\logs\snowglobe.YYYY-MM-DD.log
 
-`SNOWGLOBE_LOG_DIR` overrides the folder.
+`SNOWGLOBE_LOG_DIR` overrides the folder. The folder is made with mkdir(2), never a shell (a
+quote in the path broke `mkdir -p` through `system()` before v0.1.3), and the log opens in
+InitGL, not the constructor.

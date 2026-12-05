@@ -6,7 +6,9 @@
 > opened a live audio device. In Arena on the Mac its default trigger, Kick, shakes it on
 > Resolume's own FFT from v0.1.1 (in v0.1.0 it never fired), and Beat and the Shake Now button
 > shake it too. Resolume's lowest FFT bin holds everything below 375 Hz, so on Resolume's FFT a
-> bass line shakes it as well as a kick (see [In Resolume](#in-resolume)).** What's established is established
+> bass line shakes it as well as a kick (see [In Resolume](#in-resolume)).** v0.1.3 has met
+> Resolume only through Arena 7.29's REST API on the Mac, where its five presets were listed,
+> recalled exactly and drawn as stills; v0.1.3 on Windows: WINDOWS_PENDING. What's established is established
 > by an offline harness, `sgtest`, that drives the real plugin class through the same
 > `ProcessOpenGL` a host calls, in a headless GL context on a synthetic clock, on this Mac's GPU
 > at 1280x720 and 320x180 and on Apple's software renderer, and feeds it audio through the same
@@ -21,7 +23,8 @@
 > refractive index to **0.15 %**; a lift-only shake settles in **25.43 s** against 25.20 s
 > derived from the tables. Once the snow has landed, **300 frames over music with no kick are
 > bit-identical**, and 300 more with eight controls moving change no flake by a bit. 24, 60 and
-> 144 fps give **the same flurry, bit for bit**. **30** deliberately wrong models and **46** one-character mutants of the shipped
+> 144 fps give **the same flurry, bit for bit**, and so does every frame drawn three times over, as
+> Resolume draws it. **34** deliberately wrong models and **47** one-character mutants of the shipped
 > code are all caught. The globe's size, the shake's strength and the defaults are **chosen**:
 > see [Status](#status).
 
@@ -130,11 +133,70 @@ much the glass magnifies the clip.
 | Mix | the globe over the clip, premultiplied (1) |
 
 **Alpha.** Outside the globe the output is transparent, so the globe stands over the layers
-below. The clip is premultiplied before the glass resamples it, so nothing under a
-transparent pixel ever shows, and where the clip is transparent you see through the globe (and
-the snow behind the card). Mix 0 hands the clip through bit for bit.
+below. The clip is read as premultiplied, the way Resolume hands an effect its input, with any
+colour above its alpha clipped to it, so nothing under a transparent pixel ever shows; the
+output is written premultiplied, the way Resolume reads it. Where the clip is transparent you
+see through the globe (and the snow behind the card). Mix 0 hands the clip through bit for bit.
+Before v0.1.3 it took the clip as straight colour and wrote straight colour, so soft edges over
+transparency (a keyed clip's, the globe's rim, flakes over clear parts) came out too bright.
+
+## Presets in Resolume's preset menu
+
+From v0.1.3, Resolume's own preset menu (the dropdown at the top of the effect's panel) has five
+presets for SW Snowglobe. Snowglobe has no Preset control, so all five are Arena-only. Each sets
+Snow, Shake, Size, Range, Count and Fill:
+
+- **Blizzard**: lots of small flakes in the thinnest fill, shaken hard. Flakes up to 0.6 mm,
+  2400 of them, Shake 0.6, 60 % glycerol.
+- **Glitter**: a cloud of tiny beads hanging in the thickest fill. Beads up to 0.15 mm, 3000 of
+  them, Shake 0.5, 80 % glycerol.
+- **Big Flakes**: a few large flakes, nearly all one size. Flakes up to 1.25 mm (the largest),
+  the smallest 0.8 of that, 150 of them, Shake 0.4, 70 % glycerol.
+- **Syrup**: the defaults' flakes, a few more and a little smaller, sinking slowly through the
+  thickest fill. Flakes up to 0.8 mm, 800 of them, Shake 0.3, 80 % glycerol.
+- **Fine Dust**: the finest beads, all one size, 3000 of them. Beads of 0.08 mm, Shake 0.3,
+  70 % glycerol.
+
+Range is 0.5 (the smallest flake half the largest) except where it says otherwise.
+`presets/arena.json` has the exact names and values, in Resolume's 0–1 units; the table under
+[Controls](#controls) turns them into millimetres, counts and glycerol.
+
+There's nothing to install: the first time Arena or Avenue loads Snowglobe, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Snowglobe/` (Avenue's own folders in Avenue)
+before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing. No preset
+touches Trigger On, Audio Input, Resolume's Audio, Globe, Mix or Arena's Opacity, so your
+trigger, your framing and how the globe sits over the clip stay as you set them; Shake Now is a
+button, and no preset presses it. Snowglobe only replaces a preset it wrote and you haven't
+changed: edit one and yours stays, delete one and it stays gone. Delete the `SW Snowglobe`
+folder to get them all back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
+None of the five flashes more than the defaults: see [Status](#status).
 
 ## Status
+
+**v0.1.3: the five presets above, and fixes.** Saved settings carry over from v0.1.2.
+
+- **Soft edges over transparency are right.** A keyed clip's edge, the globe's rim and flakes
+  over transparent parts of the frame came out too bright: the plugin took Resolume's
+  premultiplied picture as straight colour and wrote straight colour back. It now reads and
+  writes premultiplied. Opaque clips, and Mix 0, give exactly the picture they did.
+- **It leaves Resolume's drawing state as it found it**, and its picture no longer depends on a
+  blend mode another effect left behind.
+- **It locks onto Resolume's clock even when Arena draws each frame more than once** (for the
+  preview, the output and thumbnails). Before, the clock could fail to settle and stay on the
+  plugin's own.
+- **Adding it is quicker**: the constructor takes about 14 µs, down from 570 µs. The audio
+  engine is now made when the effect first draws; under Kick the device list still waits for
+  the first frame, so a composition saved on Beat or Button never touches CoreAudio.
+- **The log is written even with a quote in your home folder's path.**
+- **33 MB less GPU memory per instance at 4K**, and the heaviest settings draw faster on a
+  software renderer (the worst case 18.0 → 13.1 s per 20 frames on Apple's).
+
+**macOS, v0.1.3 in Resolume Arena 7.29**: Resolume has only driven it through its REST API. It
+loads, every one of the five presets is listed under SW Snowglobe and recalls exactly the values
+`presets/arena.json` asks for, read back through the API, and each was drawn there as a still on
+a test picture, with no audio playing, so none of them was seen shaking. The fixes above are
+proven by the harness, not watched in Resolume. v0.1.3 on Windows: WINDOWS_PENDING.
 
 **v0.1.2, 3 December 2026: each group in one section.** v0.1.2 sends the controls in the user
 guide's order; v0.1.1 split Shake and Globe in two in Arena's panel. Names and groups are
@@ -147,12 +209,22 @@ No OpenFX port; a [browser demo](#browser-demo) and a [user guide](https://stoat
 > **With Shake and Count both at full**, the snow can fill the globe and blank the clip on every
 > kick or beat: on one dark clip (Cyberspace 09) that crossed three flashes a second over a third
 > of the picture, 7 to 8 rises and falls in its worst second (the line is 6), with every music
-> tried. The [user guide](https://stoatworks-labs.com/software/snowglobe/guide/#flashing) has the table. Check your settings before you
+> tried. The five presets flash no more than the defaults: on three demo clips (Cyberspace 09,
+> the one above, SpaceUniverse 04 and Metalive 01), under Kick and under Beat with Resolume's
+> `Beat 001.wav`, no preset flashed at all over the whole picture, and over a third of it none
+> went past the defaults on the same clip (worst 2 flashes a second, on Metalive 01, where the
+> clip alone gives 1.5).
+> The [user guide](https://stoatworks-labs.com/software/snowglobe/guide/#flashing) has the table. Check your settings before you
 > put this in front of an audience; outside the globe is transparent, so the layer you put behind
 > it matters too.
 
 ### In Resolume
 
+- **v0.1.3, macOS: Arena 7.29 on the Mac, over its REST API.** It loads; all five presets are
+  listed under SW Snowglobe and each recalls exactly the values in `presets/arena.json`, read
+  back through the API; each was drawn as a still on a test picture with no audio playing, so the
+  stills show the snow at rest, not a shake. Nothing more was done in Resolume with v0.1.3.
+- **v0.1.3, Windows:** WINDOWS_PENDING.
 - **Windows: Arena 7.27.1 on win-lab** (Mesa llvmpipe, no GPU, no sound device), with the x64 DLL
   the release workflow built from this source: for v0.1.0 once from a build before the tag and
   again from the release's own zip (the two DLLs differ by hash), and for v0.1.1 from the
@@ -256,7 +328,23 @@ Each check names its tolerance and where the tolerance comes from; AGENTS.md has
 - **Raster and alpha.** A resize mid-run: the state and the last frame identical to a run at
   the new size. Mix 0: the clip bit for bit. White painted under transparent pixels: 0 floats
   differ, on a synthetic card and on Arena's two DXV alpha clips. The silhouette's radius off
-  the alpha: 324.012 px against 324.
+  the alpha: 324.012 px against 324. From v0.1.3, premultiplied in and out: a white
+  premultiplied card in bands of alpha 0, 0.5 and 1 with white snow shaken over it gives every
+  output pixel colour equal to alpha at Mix 1 and 0.5 (0 pixels off, tolerance 1e-5; v0.1.2 had
+  546,121 off at 720p, by up to 1.0).
+- **Resolume's GL state** (from v0.1.3). A host state with nothing at its default comes back
+  unchanged from InitGL, 80 frames (shakes, Mix 0 and 1, the beads, a resize) and DeInitGL, and
+  the frames under it are the frames under a clean state: 0 wrong values and 0 floats differ
+  (v0.1.2: 2 wrong from InitGL, 324 over the frames, and 3,357,077 floats differ).
+- **Each frame drawn more than once** (from v0.1.3), as Resolume draws it for the preview, the
+  output and thumbnails. Every frame drawn three times at the same host time gives the same
+  output, state and shakes as drawn once, under Kick, Beat and the button; and the
+  seconds-or-milliseconds vote settles in 5 frames when each frame is drawn twice (v0.1.2 never
+  settled in 30).
+- **The constructor** (from v0.1.3): the first one in a fresh process 15 µs at best of five
+  (limit 250; v0.1.2 570), and outside Resolume it makes no log folder. InitGL makes the log
+  folder three levels deep through a path with a quote and spaces in it, and writes the log
+  (v0.1.2 wrote none there).
 - **No audio device.** With `SNOWGLOBE_NO_DEVICES=1`, or with Trigger On at Beat or Button, an
   interposer sees 0 audio-framework loads and 0 CoreAudio calls (and does see them with the
   gate off and Kick on, so it can see).
@@ -264,9 +352,12 @@ Each check names its tolerance and where the tolerance comes from; AGENTS.md has
   1.5 s after a full shake, and adds a median luminance step of 0.75 over the clip (worst clip
   0.46).
 - **Cost** (this Mac's GPU, shared with other builds; GL_TIME_ELAPSED medians, each frame timed
-  alone): the defaults **0.34 ms at 720p and 0.68 ms at 1080p (4.1% of a 60 fps frame)**, plus
-  about 1.16 ms of CPU; 3000 flakes, the cap, about 1.28 ms of GPU at either size and 2.2 ms of
-  CPU. 4K was not measured.
+  alone): in v0.1.3's run the defaults **0.36 ms at 720p and 0.72 ms at 1080p (4.3% of a 60 fps
+  frame)**, plus about 1.17 ms of CPU; 3000 flakes, the cap, 0.87 ms of GPU at 720p and 1.72 ms
+  at 1080p, and 2.2 ms of CPU (v0.1.2's run: 0.34, 0.68 and about 1.28 ms). From v0.1.3 a flake
+  skips its sixteen coverage samples where its edge is clear (films byte-identical), which took
+  the heaviest settings on Apple's software renderer from 18.0 to 13.1 s per 20 frames, and the
+  unused depth buffer is freed, 33 MB at 4K. 4K was not timed.
 
 ### Not established
 
@@ -291,7 +382,11 @@ Each check names its tolerance and where the tolerance comes from; AGENTS.md has
   Ω_max 2 rad/s and the 2R·S lift are choices; and a flake grown (Size, Range) while resting
   pokes past the glass until the next shake.
 - **Full Shake and Count can flash** on a dark clip (above, and the [user guide](https://stoatworks-labs.com/software/snowglobe/guide/#flashing)).
-- No presets and no OpenFX port. The [user guide](https://stoatworks-labs.com/software/snowglobe/guide/) is `docs/USER-GUIDE.md`.
+- **v0.1.3's fixes have not been watched in Resolume.** The premultiplied edges, the GL state,
+  the clock under repeat draws and the quicker constructor are proven by the harness against
+  what Arena does; in Arena v0.1.3 has only been loaded and had its presets recalled and drawn
+  as stills.
+- No OpenFX port. The [user guide](https://stoatworks-labs.com/software/snowglobe/guide/) is `docs/USER-GUIDE.md`.
 
 ## Browser demo
 
@@ -308,7 +403,9 @@ output is transparent outside the globe, as in Resolume, where you put a layer b
 page puts a checkerboard there. A frame of the page matched `sgtest`'s on the same settings and
 audio to a mean of at most 0.013 of an 8-bit code in eight cases, under 1 % of values off, all
 at the edges of flakes that came to rest on the glass in a different 8 ms step
-([AGENTS.md](AGENTS.md#browser-demo) says why). It is a demo, not the plugin, and the page lists what it leaves out.
+([AGENTS.md](AGENTS.md#browser-demo) says why). The page's Presets menu is its own; Resolume's
+preset menu, and the code that writes it, are not in the browser. It is a demo, not the plugin,
+and the page lists what it leaves out.
 
 ## Build
 
@@ -346,8 +443,9 @@ That's the whole lot, under bash: shader hygiene and `glslc`, the submodule pin 
 earshot snapshot, a fresh universal build with no warnings, the bundle's architecture, plist
 and ad-hoc signature, a host's view of it through `oxbow` (required), every check at two
 rasters and every picture check again on the software renderer, the checks that need no GL
-context, Arena's demo clips, the pipe, the negative controls, the mutants, the sweep for dead
-controls and the render cost. No step opens an audio device. `CLAUDE.md` lists the checks one
+context, Arena's demo clips, the pipe (and every frame drawn once against three times, byte for byte), the negative
+controls, the mutants, the sweep for dead controls, a check that the compiled-in Arena presets
+are what `presets/arena.json` says, and the render cost. No step opens an audio device. `CLAUDE.md` lists the checks one
 by one.
 
 A clip through it, shaken on a 120 BPM beat (without `--set` and `--beat` it shakes on the

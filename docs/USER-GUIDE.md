@@ -17,7 +17,7 @@ glass magnifies the middle of your clip, about 1.4 times, and squeezes its edge.
 colour card, 3.5 seconds after one press of Shake Now. Outside the globe the frame is
 transparent.*
 
-> **Before you rely on this:** it's at **v0.1.1**, the second release, and early days. Everything
+> **Before you rely on this:** it's at **v0.1.3**, the fourth release, and early days. Everything
 > below was compiled, rendered and measured offline on an Apple Silicon Mac (macOS 26), by a
 > harness that drives the plugin's own class in a headless GL context at two rasters (1280×720
 > and 320×180) and on Apple's software renderer, feeding it music through the same path an audio
@@ -25,9 +25,9 @@ transparent.*
 > of a disc (or Stokes's law for a bead) give them, to within 2.3 %; the swirl a shake leaves dies
 > away at the rate the sphere's slowest viscous mode gives, to within 2.7 %; the clip seen through
 > the glass lands where an independent ray trace puts it, to a ten-thousandth of a pixel; and once
-> the snow has landed, 300 frames of music with no kick are identical to the bit. Thirty
-> models that are wrong on purpose and forty-six one-character changes to the shipped code are all
-> caught.
+> the snow has landed, 300 frames of music with no kick are identical to the bit. Thirty-four
+> models that are wrong on purpose and forty-seven one-character changes to the shipped code are
+> all caught.
 > In Resolume it has run only briefly, on one layer over a still, in Arena 7.29.0 on a Mac and
 > 7.27.1 on Windows (software rendering, no sound device): it registers, shows its controls with
 > the declared defaults and renders, every control that acts on a still globe changes the
@@ -36,6 +36,9 @@ transparent.*
 > Resolume's demo drum loop, it shook the globe through all 69 of 69 snapshot pairs. Resolume's
 > lowest band covers everything below 375 Hz, so a bass line shakes it too (see
 > [Where the audio comes from](#where-the-audio-comes-from)).
+> v0.1.3 itself has met Resolume only through Arena 7.29's REST API on a Mac: it
+> loads, and its five [presets](#presets-in-resolumes-preset-menu) are listed, recall exactly and
+> were drawn there as stills. v0.1.3 on Windows: WINDOWS_PENDING.
 > **No live audio input has ever been opened**, and it has **never been in a show**. The globe's
 > size, how hard a shake is and how high it throws the snow are chosen, not measured (see
 > [Known limits](#known-limits)). Try it on a spare layer before you put it in a show.
@@ -46,8 +49,8 @@ transparent.*
 > three flashes a second. **With Shake and Count both at full**, the snow can fill the globe and
 > blank and reveal the clip behind it on every kick or beat: on one of the 33 clips, a dark one,
 > that crossed three flashes a second over a third of the picture (7 to 8 rises and falls in its
-> worst second). See [Flashing](#flashing), and check your settings before you put this in front
-> of an audience.
+> worst second). The five presets in Resolume's menu flash no more than the defaults. See
+> [Flashing](#flashing), and check your settings before you put this in front of an audience.
 
 ---
 
@@ -71,6 +74,10 @@ installer or a `.zip`. The installer offers Arena's folder above, or Avenue's on
 only has Avenue; change it on the folder page if you use the other one. It isn't code-signed, so
 it trips SmartScreen once: **More info** → **Run anyway**. Or skip the installer, take
 `Snowglobe.dll` out of the `.zip` and drop it into the folder by hand.
+
+From v0.1.3 the effect also brings five presets for Resolume's own preset menu, and puts them in
+place itself the first time Resolume loads it: see
+[Presets in Resolume's preset menu](#presets-in-resolumes-preset-menu).
 
 ---
 
@@ -125,6 +132,44 @@ stands over its own scene.
 
 ---
 
+## Presets in Resolume's preset menu
+
+From v0.1.3, Resolume's own preset menu (the dropdown at the top of the effect's panel) has five
+presets for **SW Snowglobe**. Snowglobe has no Preset control of its own, so these are only in
+Resolume's menu. Each sets **Snow**, **Shake**, **Size**, **Range**, **Count** and **Fill**:
+
+- **Blizzard**: lots of small flakes in the thinnest fill, shaken hard. Flakes up to 0.6 mm,
+  2400 of them, Shake 0.6, 60 % glycerol.
+- **Glitter**: a cloud of tiny beads that hang in the thickest fill. Beads up to 0.15 mm, 3000
+  of them, Shake 0.5, 80 % glycerol.
+- **Big Flakes**: a few large flakes, nearly all one size. Flakes up to 1.25 mm, the largest
+  there is, the smallest 0.8 of that, 150 of them, Shake 0.4, 70 % glycerol.
+- **Syrup**: flakes a little smaller and a few more than the defaults, sinking slowly through
+  the thickest fill. Flakes up to 0.8 mm, 800 of them, Shake 0.3, 80 % glycerol.
+- **Fine Dust**: the finest beads, all one size. Beads of 0.08 mm, 3000 of them, Shake 0.3,
+  70 % glycerol.
+
+**Range** is 0.5, the smallest flake half the largest, wherever it isn't given above.
+
+There's nothing to install. The first time Arena or Avenue loads Snowglobe, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Snowglobe/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing.
+
+The presets leave **Trigger On**, **Audio Input**, Resolume's **Audio**, **Globe**, **Mix** and
+Arena's own Opacity alone, so your trigger, the globe's size and how it sits over the clip stay
+as you set them. **Shake Now** is a button, so no preset presses it.
+
+Snowglobe only replaces a preset it wrote and you haven't changed: edit one and yours stays,
+delete one and it stays gone. Delete the whole `SW Snowglobe` folder to get them all back. Set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
+None of the five flashes more than the defaults (see [Flashing](#flashing)). In Arena 7.29 on a
+Mac all five were listed, recalled exactly and drawn as stills on a test picture with no music
+playing, so none has been seen shaking in Resolume.
+
+---
+
 ## Flashing
 
 People with photosensitive epilepsy can have a seizure from flashing light, and the line that
@@ -150,6 +195,20 @@ doesn't flash at all. Three more mixes at the same full settings gave 7, 8 and 8
 the same clip gave 1 or 2. With 3000 large flakes and a full shake, the snow covers most of the
 globe while it's in the air, so a third of the picture goes from the dark clip to white and back
 on each shake. At the defaults the snow covers about a twentieth of the globe and adds no flash.
+
+**The presets** (v0.1.3) were measured the same way on three clips: Cyberspace 09, the one
+above, SpaceUniverse 04 and Metalive 01, 20 seconds of each with Resolume's `Beat 001.wav`,
+under Kick and under Beat at 128 BPM, counted in flashes a second (two rises and falls each):
+
+| clip | the clip alone | the defaults | the five presets |
+| --- | --- | --- | --- |
+| Cyberspace 09 | 0 | 0.5 | 0–0.5 |
+| SpaceUniverse 04 | 0 | 0.5 | 0–0.5 |
+| Metalive 01 | 1.5 | 2 | 2 |
+
+That's the worst third of the picture; over the whole picture nothing flashed at all. No preset
+flashed more than the defaults on any of the three, and every one stayed under the line of
+three. None of them puts both Shake and Count at full.
 
 The snow is random white discs, not a regular pattern of stripes or checks.
 
@@ -268,26 +327,36 @@ at rest can poke past the glass at the bottom until the next shake settles it.
   it.
 - **Time.** The snow and the swirl live on the CPU in double precision, stepped every 8 ms, and
   every shake lands at its own microsecond. So the same music at 24, 60 and 144 fps gives the
-  same flurry, bit for bit, and snow at rest never moves.
+  same flurry, bit for bit, and snow at rest never moves. Resolume draws each frame more than
+  once (for the preview, the output and thumbnails); from v0.1.3 a repeat changes nothing, and
+  Snowglobe still locks onto Resolume's clock within a few frames.
 - **Alpha.** Your clip's transparency is kept: where the clip is transparent you see through the
-  globe (and the snow behind the card), and outside the globe the output is transparent.
+  globe (and the snow behind the card), and outside the globe the output is transparent. The clip
+  is read premultiplied, the way Resolume hands it over, and the result is written premultiplied,
+  the way Resolume reads it. Before v0.1.3 soft edges over transparency, a keyed clip's, the
+  globe's rim or flakes over clear parts of the frame, came out too bright.
+- **Resolume's drawing state.** From v0.1.3 Snowglobe hands Resolume's GL state back exactly as it
+  found it, and its picture no longer depends on a blend mode another effect left set.
 
 ---
 
 ## Performance
 
 Measured by the offline harness on an Apple Silicon Mac busy with other builds, each frame timed
-alone, medians of 120 frames:
+alone, medians of 120 frames, over several runs up to v0.1.3's:
 
 | | 720p | 1080p |
 | --- | --- | --- |
-| GPU time a frame, the defaults (600 flakes) | 0.34–0.36 ms | 0.68 ms |
-| GPU time a frame, 3000 flakes, the largest, the globe full height, a shake a second | 1.27 ms | 1.28–2.17 ms |
+| GPU time a frame, the defaults (600 flakes) | 0.34–0.36 ms | 0.68–0.72 ms |
+| GPU time a frame, 3000 flakes, the largest, the globe full height, a shake a second | 0.87–1.27 ms | 1.28–2.17 ms |
 | CPU time a frame, the defaults | 1.2–1.7 ms | 1.2–1.7 ms |
 | CPU time a frame, 3000 flakes | 2.2–2.9 ms | 2.2–3.5 ms |
 
 The CPU side is the snow, the swirl and the audio analysis, and it doesn't depend on the raster.
-4K wasn't measured. Nothing was timed inside Resolume, and nothing was timed on Windows.
+From v0.1.3 each instance holds 33 MB less GPU memory at 4K (a depth buffer it never used), and
+the heaviest settings draw faster on a software renderer: the worst case went from 18.0 to 13.1
+seconds per 20 frames on Apple's. 4K wasn't timed. Nothing was timed inside Resolume, and nothing
+was timed on Windows.
 
 ---
 
@@ -315,6 +384,12 @@ below. Put a layer behind it.
 **A flake sticks out of the bottom of the glass.** You grew the snow (**Size** or **Range**) while
 it was lying on the floor. The next shake settles it.
 
+**The presets aren't in Resolume's menu.** Check that the folder
+`Documents/Resolume Arena/Presets/Video Effects/SW Snowglobe/` exists and that
+`STOATWORKS_ARENA_PRESETS` isn't set to `off`. Resolume reads that folder once, when it starts,
+so if the files are there but the menu is empty, restart Resolume. Lines starting
+`arena presets:` in the log below say what Snowglobe wrote, or why it didn't.
+
 **The effect does nothing at all.** That's what a shader that won't compile looks like. The log has
 the error, the GL renderer, the audio input it chose and the host clock it settled on:
 
@@ -327,6 +402,10 @@ Windows  %LOCALAPPDATA%\snowglobe\logs\snowglobe.YYYY-MM-DD.log
 
 ## Known limits
 
+- **v0.1.3 has only been loaded in Resolume through Arena 7.29's REST API on a Mac**: its five
+  presets listed, recalled exactly and drawn as stills, with no music playing. Its fixes (soft
+  edges, the drawing state, the clock under repeat draws, the quicker start) are proven by the
+  offline harness, not watched in Resolume. v0.1.3 on Windows: WINDOWS_PENDING.
 - **Run in Resolume only briefly**, on one layer over a still, in Arena 7.29.0 on a Mac and
   7.27.1 on Windows (software rendering, no sound device): it loads, registers and shows its
   controls as declared, renders, holds still at rest, the controls that act on a still globe
@@ -362,10 +441,11 @@ Windows  %LOCALAPPDATA%\snowglobe\logs\snowglobe.YYYY-MM-DD.log
   glass, no flakes bumping, and only the swirl's slowest mode.
 - **The defaults were chosen** on Resolume's 33 demo clips as stills, not in a show.
 - **Full Shake and Count can flash** on a dark clip: see [Flashing](#flashing).
-- **No presets** and no OpenFX version.
+- **No OpenFX version.**
 - **The [browser demo](https://snowglobe-demo.stoatworks-labs.com/) runs the plugin's own code**,
   compiled to WebAssembly, but with no audio device: it feeds the harness's music, silence, or a
-  file of yours decoded in the page, and plays nothing aloud. Resolume's FFT isn't in it.
+  file of yours decoded in the page, and plays nothing aloud. Resolume's FFT isn't in it, and nor
+  is Resolume's preset menu: the page's Presets menu is its own.
 
 ---
 

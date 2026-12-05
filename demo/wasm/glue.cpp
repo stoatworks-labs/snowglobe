@@ -132,8 +132,8 @@ extern "C"
 
 /// Before the first instance: give the plugin's log (Diag.cpp) somewhere to
 /// go, a directory in the page's in-memory file system named through the
-/// override Diag.cpp reads (its own `mkdir -p` goes through system(), which a
-/// browser does not have); and SNOWGLOBE_NO_DEVICES=1, verify.sh's switch,
+/// override Diag.cpp reads (it makes the folder with mkdir(2), one component
+/// at a time, in that in-memory file system); and SNOWGLOBE_NO_DEVICES=1, verify.sh's switch,
 /// so AudioInput never lists, looks up or opens a device (a build with no
 /// capture backend would find none anyway).
 EMSCRIPTEN_KEEPALIVE void sg_prepare()

@@ -8,13 +8,49 @@ departs from it).
 
 ## Status
 
+**v0.1.3: Resolume's habits, and five Arena-native presets.** `OXBOW=… TMPDIR=… tools/verify.sh`
+is all green on this Mac against a fresh universal build stamped v0.1.3: 120 checks at
+1280x720 and 320x180 (`--repeat` and `--diag` new), every picture check again on Apple's
+software renderer, `--film` against `--film --repeat 3` byte for byte, 34 of 34 negative
+controls, 47 of 47 mutants, 10 of 10 controls alive in both sweeps, oxbow reading and rendering
+the bundle, and the "Arena presets" step. What changed:
+
+- **Premultiplied in and out.** The clip is read as premultiplied (Arena's rule for an effect),
+  colour clipped to its alpha, and the output written premultiplied. v0.1.2 premultiplied a
+  clip that already was and wrote straight colour: a white premultiplied card in bands of
+  alpha with white snow over it had 546,121 pixels at 720p with colour above alpha, off by up to
+  1.0; now 0. Mix 0 and opaque clips are byte-identical to v0.1.2.
+- **GL state.** `ScopedGLState` (`GLState.h`) now also saves and restores the blend equation,
+  program, both framebuffers, the renderbuffer, textures on units 0-1 and pack/unpack alignment,
+  and the frame draws with `GL_FUNC_ADD` on unit 0; InitGL and DeInitGL take one too (the SDK's
+  quad left the host's VAO and array buffer at 0). `--glstate`: 324 wrong values over 80 frames,
+  2 from InitGL, and 3,357,077 floats different under a dirtied host state, now all 0.
+- **The clock under repeat draws.** The unit vote pairs wall time with the host's step, taking
+  it only when host time moves; with each frame drawn twice it never settled in 30 frames, now
+  in 5.
+- **The constructor.** earshot's engine is made in the first InitGL (`AudioInput::Prepare`, and
+  lazily by every use), not in the constructor: the first constructor 570 → 14-15 µs. The
+  device list still waits for the first frame under Kick (the gate below).
+- **Diag** makes its folder with mkdir(2), one component at a time, not `mkdir -p` through
+  `system()`, which broke on a quote in the path.
+- **Cost.** Flakes skip the 16-sample box rule where the edge ramp is clear, with a conservative
+  bound (films byte-identical): the worst software-renderer case 18.0 → 13.1 s per 20 frames.
+  The SDK's unused depth renderbuffer is freed (33 MB at 4K); the flake sort's scratch is kept
+  in members.
+- **Five Arena-native presets** ("Arena-native presets" below), each flashing no more than the
+  defaults.
+
+**In Resolume:** Arena 7.29 on this Mac loaded it over its REST API, listed and recalled every
+preset exactly and drew a contact sheet of stills on a silent rig (so the stills show snow at
+rest, no shaking); nothing more. v0.1.3 on Windows: WINDOWS_PENDING.
+
 **v0.1.2, 2026-12-03: each group's controls together in Arena.** Arena starts a new section each
 time the group changes from one control to the next; v0.1.1 showed Shake and Globe twice each
 (rubens issue #1 reported the same in Rubens). The enum and the table now go Shake (Shake,
 Trigger On, Audio Input, Shake Now, Audio), Flakes, Globe (Fill, Globe, Mix); host indices still
 equal the ParamIds. Names and groups are unchanged and Arena keys saved values by name, so
 v0.1.1 compositions keep their settings. `--names` fails if a group's controls aren't adjacent,
-with a negative control for it (31 in all). Nothing else changed.
+with a negative control for it (31 in all then). Nothing else changed.
 
 **v0.1.1, 2026-11-19: Kick on Resolume's FFT fires** (v0.1.0, public from 2026-11-18, never
 fired it). `OXBOW=… TMPDIR=… tools/verify.sh` passes on this
@@ -96,7 +132,11 @@ published, and the harness measures each off the rendered pixels.
 - **Time.** Integer microseconds from the first frame; RK4 on an 8 ms grid; an event splits the
   step it lands in at its microsecond; a frame draws the state advanced from the last grid
   point by one partial step that is not stored. The host's clock is voted seconds or
-  milliseconds against the wall clock (marbling's), so 499 million ms is only an offset.
+  milliseconds against the wall clock (marbling's), so 499 million ms is only an offset. From
+  v0.1.3 the wall time is paired with the host's step, not the call: it is taken only when host
+  time moves, because Resolume draws each instant two or more times (preview, output,
+  thumbnails), and a repeat late in the frame left the next real step a sliver of wall time, a
+  ratio that voted for neither unit. A repeat draw changes no state.
 - **The swirl is one vector.** Only the slowest toroidal mode, u = f(r)(W × x),
   f = 3j1(kr)/(kr), k = x1/R, decaying at νk²: every other mode of the sphere decays at least
   1.65 times faster. A shake adds S·Ω_max along a seeded horizontal axis, Ω_max = 2 rad/s
@@ -125,9 +165,14 @@ published, and the harness measures each off the rendered pixels.
   inside the frame (ferrofluid's, by way of marbling); a bar phase that never moves gets the
   plugin's own clock at the last BPM.
 - **The button (Shake Now) is a full shake, S = 1, under every Trigger On.**
-- **Alpha.** The clip is filtered by hand, premultiplied, four texels (mirrorball's trap: a
-  host bilinear on straight alpha bleeds colour). Where the card is transparent, the output is
-  transparent (the ray is let out unrefracted; flakes behind the card show through); outside
+- **Alpha (v0.1.3).** Arena hands an effect premultiplied colour and reads its output as
+  premultiplied, so the clip is used as it comes, each texel's colour clipped to its alpha
+  (`min( c.rgb, vec3( c.a ) )`: nothing a valid premultiplied texel holds, so nothing under
+  alpha 0 shows), filtered by hand over four texels (mirrorball's trap: a host bilinear would
+  bleed colour), and the output is written premultiplied, clamped the same way. Before v0.1.3
+  the clip was taken as straight (`c.rgb * c.a`) and the output divided back to straight, so
+  soft edges over transparency came out too bright. Where the card is transparent, the output
+  is transparent (the ray is let out unrefracted; flakes behind the card show through); outside
   the globe the output is transparent, so the globe stands over the layers below. Mix is a
   premultiplied mix with the clip; Mix 0 returns the clip by texelFetch, bit for bit.
 - **Flakes drawn as instanced quads**, never points (Apple's GL rounds point sizes). Each is an
@@ -145,8 +190,18 @@ published, and the harness measures each off the rendered pixels.
   the picture). `--robust` checks every flake inside the glass at fixed controls only.
 - **The device gate.** CoreAudio is touched only when Trigger On is Kick and
   `SNOWGLOBE_NO_DEVICES` is unset; the device menu is listed on the first frame that needs it,
-  never in the constructor. earshot's CMake links CoreAudio, AudioToolbox and CoreFoundation at
+  never in the constructor or InitGL (only by the first frame is the host's restored Trigger On
+  certain, and a composition saved on Beat or Button must never reach CoreAudio). From v0.1.3
+  earshot's engine (buffers and tables, about half a millisecond, no device) is made in the
+  first InitGL by `AudioInput::Prepare()`, and lazily by every use, never in the constructor:
+  Arena 7.29 deletes the SDK's prototype mid-instantiateGL behind a slow constructor. earshot's CMake links CoreAudio, AudioToolbox and CoreFoundation at
   load time, so the claim is "nothing calls into them or loads them by name", not "not linked".
+- **The host's GL state (v0.1.3).** InitGL, every frame and DeInitGL run under a
+  `ScopedGLState`: viewport, VAO, array buffer, program, active unit, both framebuffers,
+  renderbuffer, blend function and equation, scissor, clear colour, colour mask, pack and
+  unpack alignment, and the textures on units 0-1 (the only units the passes bind) all go back
+  as the host left them. The frame sets `GL_FUNC_ADD` (the flakes' "over" assumes it) and unit 0
+  before any binding.
 - **Workflows only once public.** Actions are for public repos only on this machine. Until it
   was public snowglobe shipped none, so nothing could run by accident; `ci.yml` and
   `release.yml` came with the public repo (woofer's, from mirrorball's CI and filings' release,
@@ -226,6 +281,16 @@ same day, 1.228 and 0.925 ms), which is the machine's load as much as the plugin
 cap's GPU cost as 1–1.3 ms. Not measured: 4K
 (the brief says no 4K loops on this shared Mac).
 
+**v0.1.3's run** (the same bench, the version-bumped build): the defaults 0.359 ms GPU at
+720p and 0.721 ms at 1080p, CPU 1.173 and 1.179 ms; the cap 0.872 ms at 720p and 1.717 ms at
+1080p, CPU 2.210 and 2.212 ms; 0 timed frames that did not render. The flakes' fast path (a
+pixel the whole edge ramp clears takes 0 or 16 without the 4×4 loop: past 1.1/w of the edge in
+the ellipse's normalised radius, w the shorter semi-axis in pixels, and inside also needs
+|P| + 0.6 px within the silhouette; `Shaders.cpp` has the bound) leaves every film
+byte-identical and took the cap's worst case on Apple's software renderer from 18.0 to 13.1 s
+per 20 frames. PassBuffer now detaches and frees the SDK's 24-bit depth renderbuffer, which
+nothing tests: 33 MB per instance at 4K.
+
 ## The traps actually hit
 
 - **The fall check measured nothing in front of the card.** The harness's inverse trace
@@ -273,6 +338,28 @@ cap's GPU cost as 1–1.3 ms. Not measured: 4K
   the repeats put energy back below 375 Hz (a stray shake at 5.167 s on claps and hats alone).
   `llround(t * rate)` fixed it. `musicAt`'s own index still truncates; nothing it feeds
   depends on a high-pass.
+- **Resolume's habits, found for v0.1.3.** None was visible to a check that drew each frame once
+  on a clean context with an opaque card:
+  - *The straight-alpha rule.* `--alpha` only painted white under alpha 0 and compared; it never
+    fed a premultiplied edge. It now also draws a white premultiplied card in bands of alpha 0,
+    0.5 and 1 with white snow over it and requires colour = alpha everywhere (tolerance 1e-5).
+  - *Repeat draws starved the clock vote.* sgtest drew each frame once, so nothing saw it.
+    `--repeat N` draws every frame N times at the same host time; `--repeat` checks the frames,
+    state and shakes against one draw and the vote settling with each frame drawn twice.
+  - *The SDK's scoped texture binding clears whichever unit is active* (to 0, not back to what
+    was bound), so PassBuffer's allocation could wipe the host's texture on any unit it left
+    active. The guard sets unit 0 before any binding and saves and restores units 0-1.
+  - *The SDK's quad leaves the VAO and array buffer at 0* from InitGL and DeInitGL (wetplate,
+    toner and fax leaked the same). Both now run under the guard.
+  - *A slow constructor.* 570 µs, nearly all earshot's engine; Arena 7.29 deletes the SDK's
+    prototype mid-instantiateGL behind a slow one. `--diag` holds the first constructor under
+    250 µs in a fresh process (best of five) with no log folder made.
+  - *Diag through `system()`*: a quote in the log path broke `mkdir -p '…'` and nothing was
+    logged (5 of 5 in `--diag`'s quoted path); mkdir(2) now.
+  - *Apple's software renderer is not bit-identical between two instances under load.*
+    `--glstate` compares frames under a dirtied host state with frames under a clean one in a
+    second instance, so the line is 1e-3 a float (it also reports how many differ at all, and
+    the worst); a host's blend equation left in place moves millions of floats by up to 1.
 - **On arm64, long double is double.** The harness's trace "in long double" is double here; its
   tolerances are written for double.
 - The machine's: heredocs hang without TMPDIR (verify.sh refuses to run without one); no
@@ -282,13 +369,16 @@ cap's GPU cost as 1–1.3 ms. Not measured: 4K
 
 ## Verified, and assumed
 
-Verified, by `tools/verify.sh` on 17 November 2026 and again for v0.1.1 on 19 November: every claim in README's Status, at
+Verified, by `tools/verify.sh` on 17 November 2026, again for v0.1.1 on 19 November and for v0.1.3: every claim in README's Status, at
 1280x720 and 320x180 on this Mac's GPU, every picture check again on Apple's software renderer
 at 320x180; the CPU checks with no GL context; the alpha check on Arena's DXV clips; the
 negative controls and mutants; the sweep, and `--bare`; the bundle universal, signed ad hoc,
-read and rendered by oxbow.
+read and rendered by oxbow; from v0.1.3 the repeat comparison and the "Arena presets" step.
 
-Assumed: Stokes drag (Re → 0) up to Re 0.63 at the worst corner, where [Mercier]'s correlation,
+Assumed: that Arena hands every effect premultiplied colour and reads its output so (the
+fleet's rule for an effect; v0.1.3 is built on it, and no snowglobe check reads Arena's own
+texture); that the repeat draws `--repeat` models (the same host time, two or three draws) are
+what Arena does; Stokes drag (Re → 0) up to Re 0.63 at the worst corner, where [Mercier]'s correlation,
 extrapolated below its range, puts the true drag ~10 % higher; discs that keep their
 orientation; the slowest mode only, linear; the shake (Ω_max, the lift); the geometry (R, D,
 the card at the centre); 20 °C; n at the sodium D line; Resolume's FFT onsets usable
@@ -298,7 +388,8 @@ summed) is inferred from the measurement, not seen; the law measured on one Mac,
 7.29.0 only (Windows, Avenue and other versions not measured).
 
 Not done: Kick from a live device; Kick on Resolume's FFT on Windows (win-lab has no sound
-device); presets, an OpenFX port; a 4K bench.
+device); v0.1.3 in Arena beyond the REST load and preset recall (none of its fixes watched
+there); v0.1.3 on Windows (WINDOWS_PENDING); an OpenFX port; a 4K bench.
 
 ## Would this hold on another rasteriser, at another raster?
 
@@ -328,18 +419,25 @@ renderer at 320x180, run by verify.sh):
   not depend on the rasteriser because coverage is computed in the fragment shader. Software:
   passes, 0.0043 px and 0.16 %, as the GPU.
 - `--rate`, `--clock`, `--resize`: bit-exact within one renderer. Software: pass.
-- `--alpha`: bit-exact through texelFetch; the silhouette's radius within 1 px (the edge band).
+- `--alpha`: bit-exact through texelFetch; the silhouette's radius within 1 px (the edge band);
+  from v0.1.3 colour = alpha on a white premultiplied card under white snow within 1e-5.
   Software: passes, 81.010 px.
 - `--triggers`: event times on the CPU in double, read from the plugin's log: no rasteriser.
   Software: passes.
-- `--glstate`: GL queries. Software: passes.
+- `--glstate`: GL queries, and the frames under a dirtied host state against a clean one within
+  1e-3 a float (the software renderer is not bit-identical between two instances under load).
+  Software: passes.
+- `--repeat`: frames, state and shakes drawn once against three times, bit-exact within one
+  renderer, and the clock vote's settling (CPU). GPU run only.
+- `--diag`: the first constructor's time and the log folder in child processes
+  (`--diag-child`): no rasteriser. GPU run only.
 - `--robust`: finite, in range, inside the glass, at 320x180 and 97x61. Software: passes.
 - `--coreaudio`: a process-level interposer (DYLD_INSERT_LIBRARIES): macOS only; GPU run only.
 - `--model`, `--names`, `--cues`: no GL; run by `--offline`.
 
 ## The negative controls and mutants
 
-`sgtest --negative`, 31 wrong models, each must fail its check; a check with none fails:
+`sgtest --negative`, 34 wrong models, each must fail its check; a check with none fails:
 
 | check | wrong model |
 | --- | --- |
@@ -358,7 +456,8 @@ renderer at 320x180, run by verify.sh):
 | `--rate` | beats and placed shakes at the frame, not inside it |
 | `--clock` | the host's clock read through a float |
 | `--resize` | a resize starts the globe again |
-| `--alpha` | the clip sampled straight, not premultiplied |
+| `--alpha` | the clip's colour not clipped to its alpha: what is under alpha 0 leaks (`kHookNoPremultiply`) |
+| `--alpha` | the clip taken as straight alpha and the output written straight, v0.1.2's rule (`kHookStraight`) |
 | `--triggers` | beats and kicks placed at the frame, not inside it |
 | `--triggers` | a kick from any band, not the lowest |
 | `--triggers` | a band-0 onset a kick whatever the other bands carry |
@@ -367,6 +466,8 @@ renderer at 320x180, run by verify.sh):
 | `--hostfft` | a kick from any band, not the lowest |
 | `--coreaudio` | the device menu listed and Audio Input applied whatever Trigger On says |
 | `--glstate` | the composite leaves its program and textures bound |
+| `--repeat` | a repeat draw votes on the clock unit against the wall time since the last call (`kCpuRepeatAdvances`) |
+| `--diag` | the constructor opens the log (`diag::init()` there, the fleet's old habit) |
 | `--robust` | presses between two frames collapse to one |
 | `--model` | the fill's viscosity at 25 °C, not 20 °C |
 | `--model` | water's index, whatever the fill |
@@ -375,7 +476,7 @@ renderer at 320x180, run by verify.sh):
 | `--names` | the FFT buffer moved back after Mix: the Shake group split in two (v0.1.1's layout) |
 | `--cues` | every control ramped between keys |
 
-`tools/mutate.sh`, 46 one-character mutants of the shipped code (21 in the GLSL), each caught.
+`tools/mutate.sh`, 47 one-character mutants of the shipped code (22 in the GLSL), each caught.
 One arm64 tree; before each mutant the object and the sgtest binary are deleted, and the
 mutant is proved in the build (the object differs from the unmutated one; a GLSL mutant's text
 is in the binary); every named check must pass unmutated first; 320x180; perl alarm 300 s (a
@@ -393,8 +494,9 @@ timeout counts as caught, and is said; none timed out):
 | Shaders.cpp (GLSL) | the card's width read as 3 aspect, 2 -> 3 | `--grid` |
 | Shaders.cpp (GLSL) | the card read a texel off, - -> + | `--grid` |
 | Shaders.cpp (GLSL) | the card's upper row weighted by y, x -> y | `--grid` |
-| Shaders.cpp (GLSL) | the card premultiplied by adding its alpha, * -> + | `--alpha` |
-| Shaders.cpp (GLSL) | the composite's clip premultiplied by adding its alpha, * -> + | `--alpha` |
+| Shaders.cpp (GLSL) | the card's colour clipped to its red, not its alpha, a -> r | `--alpha` |
+| Shaders.cpp (GLSL) | the composite's clip clipped to its red, not its alpha, a -> r | `--alpha` |
+| Shaders.cpp (GLSL) | the output's alpha its red, a -> r | `--alpha` |
 | Shaders.cpp (GLSL) | Mix 1 handing the clip through untouched, 0 -> 1 | `--alpha` |
 | Shaders.cpp (GLSL) | one of the four subsamples half a pixel out, 2 -> 7 | `--grid` |
 | Shaders.cpp (GLSL) | the centre of the raster off by a tenth of it, 5 -> 6 | `--grid` |
@@ -452,8 +554,12 @@ https://snowglobe-demo.stoatworks-labs.com/ (2026-11-18), from `demo/`, deployed
   `NoCapture.cpp`: its own `EARSHOT_CAPTURE=OFF` build, so the module has no device backend at
   all) and the FFGL SDK's plugin classes, FFGLLog, FFGLShader, FFGLFBO, the scoped bindings and
   FFGLUtilities, compiled unmodified by emscripten (`demo/tools/build-wasm.sh`). Left out:
-  `EffectPlugin.cpp`. The script fails if a `source/*.cpp` or an earshot `src/*.cpp` it
-  doesn't list appears. No change to `source/` was needed for WebGL2 or emscripten.
+  `EffectPlugin.cpp` and, from v0.1.3, `ArenaPresets.cpp` (Resolume's preset folder means
+  nothing in a page); the constructor's `installBundled` call is guarded by
+  `#if !defined( __EMSCRIPTEN__ )`, the one concession to emscripten in `source/`. The script
+  (and `check_shaders.py`'s REGISTRATION list) fails if a `source/*.cpp` or an earshot
+  `src/*.cpp` it doesn't list appears. Nothing else in `source/` was changed for WebGL2 or
+  emscripten.
 - **What is the page's**: `demo/wasm/glue.cpp` plays the host (constructs the plugin, reads its
   declarations back through the SDK so the panel is built from them, forwards
   SetFloatParameter, SetBeatInfo, SetTime and ProcessOpenGL as sgtest's Rig does, and hands the
@@ -465,7 +571,8 @@ https://snowglobe-demo.stoatworks-labs.com/ (2026-11-18), from `demo/`, deployed
   glycerol fractions, metres and counts, through the plugin's own inverses via
   `sg_param_from`, Size's with the preset's Snow), the lines under the picture and Diag's log
   from emscripten's memory file system (`SNOWGLOBE_LOG_DIR=/snowglobe/logs`, made by
-  `sg_prepare`, since Diag's own `mkdir -p` goes through `system()`). Off the panel: Audio
+  `sg_prepare`; from v0.1.3 Diag makes its folder with mkdir(2), which emscripten's file system
+  has, but the glue still makes it first). Off the panel: Audio
   Input, the Audio buffer and the About block (the panel's note says so).
 - **The audio, never a device.** The page never calls a device API (`check_shaders.py` fails if
   a served file names getUserMedia, enumerateDevices or mediaDevices), the module cannot open
@@ -497,7 +604,7 @@ https://snowglobe-demo.stoatworks-labs.com/ (2026-11-18), from `demo/`, deployed
   and InitGL's stage table); all 21 uniforms set by the setter their type takes (the two
   `uniform()` overloads typed by their argument) and nothing undeclared set; sgtest's track and
   feed lines in the glue; no served file naming a device API; the hashes of every input the
-  .wasm was built from (`demo/wasm/inputs.sha256`, 68 files) and the SDK pin. Any change under
+  .wasm was built from (`demo/wasm/inputs.sha256`, 69 files at v0.1.3) and the SDK pin. Any change under
   `source/` (a regenerated `StoatworksAbout.h` included) or `external/earshot/` needs
   `demo/tools/build-wasm.sh` rerun and its outputs committed (mode 644).
 - **Compared with sgtest, once (2026-11-18), by `demo/tools/crosscheck.py`** (in the repo;
@@ -507,7 +614,8 @@ https://snowglobe-demo.stoatworks-labs.com/ (2026-11-18), from `demo/`, deployed
   the exact input frame; `sgtest --pipe --fps 60 --beat 120` gets that frame N + 1 times with
   the same host values, and its frame N is compared, as premultiplied colour and alpha. Apple
   M4 Max, 640×360 (921,600 values a case: colour and alpha; "off" is by more than half a code),
-  the last of three runs (the offset, and with it the numbers, move from run to run: the
+  the last of three runs, on v0.1.0's code; not rerun for v0.1.3, whose premultiplied rule
+  changes "the shape on transparency" in both programs alike (the offset, and with it the numbers, move from run to run: the
   defaults' mean was 6.7e-3, 8.1e-3 and 1.3e-2):
 
   | case | clip | N | mean colour diff (codes) | values off | max | shakes (page) |
@@ -534,6 +642,52 @@ https://snowglobe-demo.stoatworks-labs.com/ (2026-11-18), from `demo/`, deployed
 - **Not checked on the page**: the vendored kit (`demo/vendor/`, stoatworks-backend's
   `resolume-demo/sync.sh`, never edited here); the read-outs' units and the presets beyond
   their inverses; any browser but headless Chrome on this Mac.
+
+## Arena-native presets (v0.1.3)
+
+Five presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`). Ledger keyed `SG01`.
+Converted with `Controls.cpp`'s maps (Size depends on Snow; Count is geometric 50–3000):
+
+| preset | Snow | Size (largest) | Range | Count | Shake | Fill |
+| --- | --- | --- | --- | --- | --- | --- |
+| Blizzard | Flakes | 0.60 mm | 0.5 | 2400 | 0.6 | 60 % |
+| Glitter | Beads | 0.15 mm | 0.5 | 3000 | 0.5 | 80 % |
+| Big Flakes | Flakes | 1.25 mm | 0.8 | 150 | 0.4 | 70 % |
+| Syrup | Flakes | 0.80 mm | 0.5 | 800 | 0.3 | 80 % |
+| Fine Dust | Beads | 0.08 mm | 1.0 | 3000 | 0.3 | 70 % |
+
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is
+  written by hand**, in the host's 0..1 units. Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake`
+  (`arena_presets_embed(snowglobe_core … SG01)`) compiles that in, so commit both: the build
+  needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's `build . --check`
+  and fails if the XML is stale; it is skipped loudly when the kit is missing
+  (`ARENA_PRESETS_KIT` overrides the path).
+- **Choices are written by option NAME** (`"Snow": "Flakes"`), looked up in
+  `presets/arena-schema.json`'s stored values, never by position.
+- **`keep` (no preset touches them):** Audio Input, Audio, Trigger On, Mix, Globe and Arena's
+  Opacity: the routing, the trigger and the framing are the user's. Shake Now is an event,
+  which a preset can't store; the About block is text and buttons, never carried.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads the control
+  list into `presets/arena-schema.json` (redo it when a control changes); `check` and `shots`
+  need Arena restarted on the new build, because it reads the preset folder once, at startup.
+- **The install:** the constructor calls `installBundled` once per process, only inside Arena
+  or Avenue (in sgtest and oxbow it returns at once; in the page it is compiled out). It replaces only a
+  preset it wrote and the user hasn't edited, and never deletes one, so a renamed or dropped
+  preset stays on users' disks: keep the names stable. Inside Resolume that first constructor
+  writes the presets and opens the log for one line (`arena presets: …`); outside Resolume the
+  constructor touches no disk. `STOATWORKS_ARENA_PRESETS=off` stops it.
+  `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's
+  `sync.sh`: fix the master, never here.
+- **Flashes** (`flash_survey.py` in the release's sweep: `sgtest --pipe` at 318x180, 60 fps,
+  20 s, `Beat 001.wav`, Kick and Beat at 128 BPM, the fleet's flashcheck rule, whole frame and a
+  5×5 grid of third-of-frame windows): on Cyberspace_09 and SpaceUniverse_04 the presets' worst
+  window is 0.0–0.5 flashes/s (the defaults 0.5); on Metalive 01, 2.0 for every preset and the
+  defaults (the bare clip 1.5); the whole frame 0.0 everywhere. None riskier than the defaults.
+- In Arena 7.29 on this Mac all five were listed, recalled exactly (`arena_presets.py check`)
+  and drawn as stills on a silent rig (`arena_presets.py shots`): never watched moving.
 
 ## Open questions
 

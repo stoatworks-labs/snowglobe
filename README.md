@@ -46,15 +46,15 @@ colour card at the defaults, 3.5 s after one press of Shake Now (`--frames 240 -
 
 ## Download
 
-**[v0.1.2](https://github.com/stoatworks-labs/snowglobe/releases/tag/v0.1.2)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.3](https://github.com/stoatworks-labs/snowglobe/releases/tag/v0.1.3)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`snowglobe-0.1.2-macos-universal.dmg`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.2/snowglobe-0.1.2-macos-universal.dmg) | 604 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`snowglobe-macos-universal.zip`](https://github.com/stoatworks-labs/snowglobe/releases/latest/download/snowglobe-macos-universal.zip) | 537 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`snowglobe-0.1.3-macos-universal.dmg`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.3/snowglobe-0.1.3-macos-universal.dmg) | 651 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`snowglobe-macos-universal.zip`](https://github.com/stoatworks-labs/snowglobe/releases/latest/download/snowglobe-macos-universal.zip) | 576 KB |
 
 </details>
 
@@ -63,8 +63,8 @@ colour card at the defaults, 3.5 s after one press of Shake Now (`--frames 240 -
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`snowglobe-0.1.2-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.2/snowglobe-0.1.2-windows-x86_64-setup.exe) | 363 KB |
-| x64 · .zip archive | [`snowglobe-windows-x86_64.zip`](https://github.com/stoatworks-labs/snowglobe/releases/latest/download/snowglobe-windows-x86_64.zip) | 251 KB |
+| x64 · .exe installer | [`snowglobe-0.1.3-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/snowglobe/releases/download/v0.1.3/snowglobe-0.1.3-windows-x86_64-setup.exe) | 387 KB |
+| x64 · .zip archive | [`snowglobe-windows-x86_64.zip`](https://github.com/stoatworks-labs/snowglobe/releases/latest/download/snowglobe-windows-x86_64.zip) | 277 KB |
 
 </details>
 
